@@ -3,6 +3,7 @@ import { api, requireHost, hashPassword, verifyPassword } from '../../../lib/aut
 import { all, one, run, getSettings } from '../../../lib/db.js';
 import { json, err, readBody, todayStr, addDays, normalizePhone, isValidPhone } from '../../../lib/util.js';
 import { parsePattern, patternOpenCount, getVacancyMap, effStatus } from '../../../lib/availability.js';
+import { inboxCounts } from './inbox.js';
 export const onRequestGet = api(async (context) => {
   const host = await requireHost(context);
   const { env } = context;
@@ -29,7 +30,8 @@ export const onRequestGet = api(async (context) => {
     for (const sl of slots) { if (sl.space_id !== s.id) continue; for (let d = today; d <= until; d = addDays(d, 1)) if (effStatus(vacMap, pattern, s.id, sl.id, d).status === 'vacant') n++; }
     vacantN.set(s.id, n);
   }
-  return json({ ok: true, host, spaces: spaces.map(s => ({ ...s, vacant_n: vacantN.get(s.id) || 0, photo: (JSON.parse(s.photos_json || '[]')[0]) || null, open_cells: patternOpenCount(parsePattern(s.pattern_json)), has_ical: !!s.ical_url, pattern_json: undefined, ical_url: undefined })), today, settings: { holidays: settings.holidays, fee_text: settings.host_fee_text, trial_days: settings.trial_days, bank_account: settings.bank_account, amenities: settings.amenities, contact_kakao: settings.contact_kakao, contact_email: settings.contact_email } });
+  const inbox = await inboxCounts(env.DB, host.id);
+  return json({ ok: true, host, inbox, spaces: spaces.map(s => ({ ...s, vacant_n: vacantN.get(s.id) || 0, photo: (JSON.parse(s.photos_json || '[]')[0]) || null, open_cells: patternOpenCount(parsePattern(s.pattern_json)), has_ical: !!s.ical_url, pattern_json: undefined, ical_url: undefined })), today, settings: { holidays: settings.holidays, fee_text: settings.host_fee_text, trial_days: settings.trial_days, bank_account: settings.bank_account, amenities: settings.amenities, contact_kakao: settings.contact_kakao, contact_email: settings.contact_email } });
 });
 export const onRequestPut = api(async (context) => {
   const host = await requireHost(context);

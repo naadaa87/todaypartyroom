@@ -1,1 +1,1 @@
-{"version":1,"include":["/*"],"exclude":["/assets/*","/robots.txt","/manifest.webmanifest","/favicon.ico","/_routes.json"]}
+{"version": 1, "include": ["/*"], "exclude": ["/assets/*", "/manifest.webmanifest", "/favicon.ico", "/_routes.json"]}

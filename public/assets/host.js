@@ -13,7 +13,7 @@
   const TYPE = { TODAY: '당일', TOMORROW: '전날', TIME: '타임딜', HOT: '핫딜', FLASH: '반짝', EVENT: '이벤트' };
   const STATUS = { draft: ['초안', ''], pending: ['검수 대기', 'info'], revision: ['보완 요청', 'warn'], approved: ['공개 중', 'ok'], rejected: ['반려', 'bad'], hidden: ['비공개', ''] };
   const SUB = { none: ['미결제', 'warn'], trial: ['체험 중', 'info'], active: ['구독 중', 'ok'], past_due: ['결제 지연', 'bad'], cancelled: ['해지됨', ''] };
-  const S = { host: null, spaces: [], space: null, tab: 'info', regions: null, themes: null, msg: '' };
+  const S = { host: null, spaces: [], space: null, tab: 'info', regions: null, themes: null, msg: '', inbox: { req: 0, inq: 0, rev: 0, total: 0 } };
   const api = async (url, opt = {}) => {
     const res = await fetch(url, { credentials: 'same-origin', headers: opt.body && !(opt.body instanceof FormData) ? { 'content-type': 'application/json' } : {}, method: opt.method || 'GET', body: opt.body ? (opt.body instanceof FormData ? opt.body : JSON.stringify(opt.body)) : undefined });
     let d = {}; try { d = await res.json(); } catch { }
@@ -32,20 +32,21 @@
     if (name === 'signup') return renderAuth('signup');
     if (name === 'new') return renderNew();
     if (name === 'account') return renderAccount();
+    if (name === 'inbox') return renderInbox(id || 'req');
     if (name === 'space' && id) return renderSpace(Number(id), tab || '');
     return renderHome();
   }
   window.addEventListener('hashchange', route);
 
   function shell(inner, title = '') {
-    app.innerHTML = `<header class="c-hdr"><div class="c-hdr-in"><a class="logo" href="#home"><span class="logo-t">오늘의파티룸</span><span class="logo-dot"></span></a><span class="pill pt">호스트센터</span><div class="who">${S.host ? `<span>${h(S.host.name)}</span><a href="#account">계정</a><button type="button" data-act="logout">로그아웃</button>` : ''}<a href="/" target="_blank">사이트 보기</a></div></div></header><div class="c-wrap">${inner}</div>`;
+    app.innerHTML = `<header class="c-hdr"><div class="c-hdr-in"><a class="logo" href="#home"><span class="logo-t">오늘의파티룸</span><span class="logo-dot"></span></a><span class="pill pt">호스트센터</span><div class="who">${S.host ? `<a href="#inbox" class="inbox-link">응대함${S.inbox && S.inbox.total ? `<em>${S.inbox.total}</em>` : ''}</a><span>${h(S.host.name)}</span><a href="#account">계정</a><button type="button" data-act="logout">로그아웃</button>` : ''}<a href="/" target="_blank">사이트 보기</a></div></div></header><div class="c-wrap">${inner}</div>`;
     document.title = (title ? title + ' — ' : '') + '호스트센터';
   }
 
   /* ---------- 인증 ---------- */
   function renderAuth(mode) {
     const login = mode === 'login';
-    shell(`<div class="auth-box"><h1>${login ? '호스트 로그인' : '호스트 가입'}</h1><p class="muted">${login ? '비는 시간을 채우러 오셨군요.' : `등록은 10분. ${h(CFG.feeText || '월 30,000원 · 수수료 0원')}`}</p>
+    shell(`<div class="auth-box"><h1>${login ? '호스트 로그인' : '호스트 가입'}</h1><p class="muted">${login ? '비는 시간을 채우러 오셨군요.' : '등록은 10분이면 끝나요. 등록비와 수수료는 없습니다.'}</p>
     <form class="form" data-form="${mode}">
       ${login ? '' : `<label>상호(호스트명)<input name="name" required maxlength="60" placeholder="예: 홍대 루프탑 파티룸"></label>`}
       <label>이메일<input name="email" type="email" required autocomplete="email"></label>
@@ -58,27 +59,30 @@
   }
 
   /* ---------- 홈 ---------- */
-  async function loadMe() { const r = await api('/api/host/me'); S.host = r.host; S.spaces = r.spaces; S.settings = r.settings; return r; }
+  async function loadMe() { const r = await api('/api/host/me'); S.host = r.host; S.spaces = r.spaces; S.settings = r.settings; S.inbox = r.inbox || S.inbox; return r; }
   async function renderHome() {
     await loadMe();
     const sp = S.spaces;
     const live = sp.filter(s => s.status === 'approved').length;
     const sumV = sp.reduce((a, s) => a + (s.vacant_n || 0), 0), sumD = sp.reduce((a, s) => a + (s.deal_n || 0), 0), sumC = sp.reduce((a, s) => a + (s.claim_n || 0), 0);
     const todo = [];
+    const ib = S.inbox || {};
+    if (ib.req) todo.push(`<a class="todo hot" href="#inbox/req"><b>예약 신청 ${ib.req}건</b><span>손님이 답을 기다리고 있어요. 가능 여부를 알려 주세요</span></a>`);
+    if (ib.inq) todo.push(`<a class="todo hot" href="#inbox/inq"><b>문의 ${ib.inq}건</b><span>답변은 공간 화면에 공개되어 다음 손님도 참고해요</span></a>`);
+    if (ib.rev) todo.push(`<a class="todo" href="#inbox/rev"><b>새 리뷰 ${ib.rev}건</b><span>답글을 남기면 공간 화면에 함께 보여요</span></a>`);
     if (sumC) todo.push(`<a class="todo hot" href="#space/${(sp.find(s => s.claim_n) || {}).id}/claims"><b>딜 코드 ${sumC}건</b><span>손님이 받은 코드가 사용 처리를 기다리고 있어요</span></a>`);
     for (const s of sp) {
       if (['draft', 'revision', 'rejected'].includes(s.status)) todo.push(`<a class="todo" href="#space/${s.id}"><b>${h(s.name)}</b><span>${s.status === 'draft' ? '등록을 마치고 검수를 요청하세요' : '검수 메모를 확인하고 다시 제출하세요'}</span></a>`);
       else if (s.status === 'approved' && !s.open_cells && !s.has_ical) todo.push(`<a class="todo" href="#space/${s.id}/pattern"><b>${h(s.name)}</b><span>매주 비는 시간을 정해 두면 할인이 매일 알아서 열려요</span></a>`);
       else if (s.status === 'approved' && !s.auto_enabled) todo.push(`<a class="todo" href="#space/${s.id}/autorule"><b>${h(s.name)}</b><span>자동 할인이 꺼져 있어요. 추천값 버튼으로 바로 켤 수 있어요</span></a>`);
-      if (s.subscription_until && s.subscription_until >= today() && s.subscription_until <= addDays(today(), 7) && ['trial', 'active'].includes(s.subscription_status)) todo.push(`<a class="todo" href="#space/${s.id}/subscription"><b>${h(s.name)}</b><span>${h(s.subscription_until)}에 ${s.subscription_status === 'trial' ? '무료 체험' : '구독'}이 끝나요</span></a>`);
     }
     shell(`${adminBanner()}<div class="c-title"><h1>내 공간</h1><span class="sub">${sp.length}개 · 공개 ${live}</span><div class="right"><a class="btn btn-p" href="#new">+ 공간 등록</a></div></div>
-    <div class="kpis"><div class="kpi pt"><b>${sumV}</b><span>앞으로 2주 공실 칸</span></div><div class="kpi"><b>${sumD}</b><span>진행·예정 딜</span></div><div class="kpi"><b>${sumC}</b><span>대기 중 딜 코드</span></div><div class="kpi"><b>${live}</b><span>공개 중인 공간</span></div></div>
+    <div class="kpis"><div class="kpi pt"><b>${sumV}</b><span>앞으로 2주 공실 칸</span></div><div class="kpi"><b>${sumD}</b><span>진행·예정 딜</span></div><div class="kpi${ib.total ? ' pt' : ''}" data-go="#inbox"><b>${ib.total || 0}</b><span>답할 신청·문의·리뷰</span></div><div class="kpi"><b>${sumC}</b><span>대기 중 딜 코드</span></div><div class="kpi"><b>${live}</b><span>공개 중인 공간</span></div></div>
     ${todo.length ? `<div class="panel"><h2>오늘 할 일 <span class="mini">${todo.length}</span></h2><div class="todos">${todo.slice(0, 8).join('')}</div></div>` : ''}
     ${live ? '<div class="panel" data-board><h2>오늘·내일 한눈에 <span class="mini">칸을 누르면 비어 있음 → 예약됨 → 휴무 순으로 바뀌어요</span></h2><p class="muted">불러오는 중…</p></div>' : ''}
-    ${sp.length ? `<div class="panel"><h2>공간 목록</h2><div class="sp-list">${sp.map(s => `<div class="sp-item" data-go="#space/${s.id}"><img src="${h((s.photo || '').replace('#keep', '') || '/assets/placeholder.svg')}" alt="" onerror="this.src='/assets/placeholder.svg'"><div class="t"><b>${h(s.name)}</b><span>${h(s.region_name || '지역 미설정')} · 2주 공실 ${s.vacant_n}칸 · 딜 ${s.deal_n} · 코드 ${s.claim_n}</span><span class="auto-line">${s.paused_until && s.paused_until >= today() ? `<em class="warn">${h(s.paused_until)}까지 일시정지</em>` : ''}<em class="${s.auto_enabled ? 'on' : ''}">자동 할인 ${s.auto_enabled ? '켜짐' : '꺼짐'}</em><em class="${s.open_cells ? 'on' : ''}">반복 공실 ${s.open_cells ? `주 ${s.open_cells}칸` : '없음'}</em><em class="${s.sched_n ? 'on' : ''}">반복 딜 ${s.sched_n || 0}개</em>${s.has_ical ? '<em class="on">캘린더 연동</em>' : ''}</span>${s.review_note && ['revision', 'rejected'].includes(s.status) ? `<span style="color:var(--hot)">검수 메모: ${h(s.review_note)}</span>` : ''}</div><div class="st">${pill(STATUS, s.status)}${pill(SUB, s.subscription_status)}${s.subscription_until ? `<span>~${h(s.subscription_until)}</span>` : ''}</div></div>`).join('')}</div></div>`
-      : `<div class="panel"><h2>첫 공간을 등록해 보세요</h2><p>사진 몇 장과 요금표만 있으면 10분이면 됩니다. 검수 후 공개되고, ${CFG.trialDays ? `${CFG.trialDays}일 무료 체험이 시작됩니다.` : '구독 결제 후 딜을 만들 수 있습니다.'}</p><a class="btn btn-p btn-lg" href="#new">공간 등록 시작</a></div>`}
-    <div class="panel"><h2>이렇게 쓰면 편해요</h2><ol class="howto"><li><b>매주 비는 시간을 한 번만 정하세요.</b> 공간 → 공실·할인 → 반복 공실. 그 칸은 전날·당일이 되면 자동 할인으로 노출돼요.</li><li><b>예약이 들어오면 '예약됨'만 누르세요.</b> 이 화면의 오늘·내일 표나 공간의 '오늘' 화면에서 한 번 누르면 할인이 바로 내려가요.</li><li><b>정기 특가는 반복 딜로 걸어 두세요.</b> "평일 오후 2시 타임딜"처럼 정해 두면 매주 그 시각에 열려요.</li><li><b>딜 코드는 '사용 처리'만.</b> 전화·카카오로 예약한 손님이 코드를 말하면 성과·구독 → 딜 코드에서 눌러 주세요.</li></ol></div>`, '내 공간');
+    ${sp.length ? `<div class="panel"><h2>공간 목록</h2><div class="sp-list">${sp.map(s => `<div class="sp-item" data-go="#space/${s.id}"><img src="${h((s.photo || '').replace('#keep', '') || '/assets/placeholder.svg')}" alt="" onerror="this.src='/assets/placeholder.svg'"><div class="t"><b>${h(s.name)}</b><span>${h(s.region_name || '지역 미설정')} · 2주 공실 ${s.vacant_n}칸 · 딜 ${s.deal_n} · 코드 ${s.claim_n}</span><span class="auto-line">${s.paused_until && s.paused_until >= today() ? `<em class="warn">${h(s.paused_until)}까지 일시정지</em>` : ''}<em class="${s.auto_enabled ? 'on' : ''}">자동 할인 ${s.auto_enabled ? '켜짐' : '꺼짐'}</em><em class="${s.open_cells ? 'on' : ''}">반복 공실 ${s.open_cells ? `주 ${s.open_cells}칸` : '없음'}</em><em class="${s.sched_n ? 'on' : ''}">반복 딜 ${s.sched_n || 0}개</em>${s.has_ical ? '<em class="on">캘린더 연동</em>' : ''}</span>${s.review_note && ['revision', 'rejected'].includes(s.status) ? `<span style="color:var(--hot)">검수 메모: ${h(s.review_note)}</span>` : ''}</div><div class="st">${pill(STATUS, s.status)}${s.subscription_until ? `<span>~${h(s.subscription_until)}</span>` : ''}</div></div>`).join('')}</div></div>`
+      : `<div class="panel"><h2>첫 공간을 등록해 보세요</h2><p>사진 몇 장과 요금표만 있으면 10분이면 됩니다. 검수가 끝나면 바로 공개되고, 등록비와 수수료는 없습니다.</p><a class="btn btn-p btn-lg" href="#new">공간 등록 시작</a></div>`}
+    <div class="panel"><h2>이렇게 쓰면 편해요</h2><ol class="howto"><li><b>매주 비는 시간을 한 번만 정하세요.</b> 공간 → 공실·할인 → 반복 공실. 그 칸은 전날·당일이 되면 자동 할인으로 노출돼요.</li><li><b>예약이 들어오면 '예약됨'만 누르세요.</b> 이 화면의 오늘·내일 표나 공간의 '오늘' 화면에서 한 번 누르면 할인이 바로 내려가요.</li><li><b>정기 특가는 반복 딜로 걸어 두세요.</b> "평일 오후 2시 타임딜"처럼 정해 두면 매주 그 시각에 열려요.</li><li><b>딜 코드는 '사용 처리'만.</b> 전화·카카오로 예약한 손님이 코드를 말하면 성과 → 딜 코드에서 눌러 주세요.</li><li><b>예약 신청과 문의는 응대함에서.</b> 위쪽 응대함에 손님 신청·문의·리뷰가 모여요. 빨리 답할수록 예약으로 이어져요.</li></ol></div>`, '내 공간');
     if (live) renderBoard();
   }
   function adminBanner() { return S.host && S.host.via === 'admin' ? `<div class="admin-banner">관리자 화면에서 연 <b>${h(S.host.name)}</b> 호스트센터입니다. 바꾼 내용은 이 호스트의 공간에 바로 반영돼요.</div>` : ''; }
@@ -132,7 +136,7 @@
     { k: 'today', label: '오늘', tabs: [['today', '오늘']] },
     { k: 'sell', label: '공실·할인', tabs: [['auto', '자동 운영'], ['pattern', '반복 공실'], ['autorule', '자동 할인'], ['schedules', '반복 딜'], ['calendar', '공실 캘린더'], ['deals', '직접 딜']] },
     { k: 'info', label: '공간 정보', tabs: [['info', '기본정보'], ['photos', '사진'], ['slots', '요금'], ['channel', '예약채널'], ['review', '검수·공개']] },
-    { k: 'result', label: '성과·구독', tabs: [['claims', '딜 코드'], ['stats', '통계'], ['subscription', '구독']] },
+    { k: 'result', label: '성과', tabs: [['claims', '딜 코드'], ['stats', '통계']] },
   ];
   const groupOf = tab => GROUPS.find(g => g.tabs.some(([k]) => k === tab)) || GROUPS[2];
   const STEPS = [['info', '기본정보'], ['photos', '사진'], ['slots', '요금'], ['channel', '예약채널'], ['review', '검수 요청']];
@@ -172,7 +176,7 @@
     const me = (S.spaces || []).find(x => x.id === s.id) || {};
     const badge = k => k === 'result' && me.claim_n ? `<em>${me.claim_n}</em>` : k === 'info' && (S.issues || []).length && !['approved', 'hidden'].includes(s.status) ? `<em>${S.issues.length}</em>` : '';
     const others = (S.spaces || []).filter(x => x.id !== s.id);
-    const head = `${adminBanner()}<div class="c-title"><a href="#home" class="btn btn-o back">‹ 목록</a><h1>${h(s.name)}</h1>${pill(STATUS, s.status)}${pill(SUB, s.subscription_status)}<div class="right">${others.length ? `<select class="sp-switch" data-sp-switch aria-label="다른 공간으로 이동"><option value="">다른 공간 ▾</option>${others.map(x => `<option value="${x.id}">${h(x.name)}</option>`).join('')}</select>` : ''}<a class="btn btn-o" href="/space/${h(s.slug)}" target="_blank">${s.status === 'approved' ? '공개 페이지' : '미리보기'}</a></div></div>
+    const head = `${adminBanner()}<div class="c-title"><a href="#home" class="btn btn-o back">‹ 목록</a><h1>${h(s.name)}</h1>${pill(STATUS, s.status)}<div class="right">${others.length ? `<select class="sp-switch" data-sp-switch aria-label="다른 공간으로 이동"><option value="">다른 공간 ▾</option>${others.map(x => `<option value="${x.id}">${h(x.name)}</option>`).join('')}</select>` : ''}<a class="btn btn-o" href="/space/${h(s.slug)}" target="_blank">${s.status === 'approved' ? '공개 페이지' : '미리보기'}</a></div></div>
     <nav class="c-groups">${GROUPS.map(x => `<a href="#space/${s.id}/${x.k === g.k ? tab : (S.lastTab?.[x.k] || x.tabs[0][0])}" class="${x.k === g.k ? 'on' : ''}">${x.label}${badge(x.k)}</a>`).join('')}</nav>
     ${g.tabs.length > 1 ? `<nav class="c-tabs">${g.tabs.map(([k, l]) => `<a href="#space/${s.id}/${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</nav>` : ''}`;
     S.lastTab = { ...(S.lastTab || {}), [g.k]: tab };
@@ -192,7 +196,7 @@
     S.todayAuto = r;
     const a = r.automation, pv = r.preview, me = (S.spaces || []).find(x => x.id === s.id) || {};
     const alerts = [];
-    if (!r.live) alerts.push(`<a class="todo hot" href="#space/${s.id}/subscription"><b>손님에게 보이지 않아요</b><span>${s.status === 'hidden' ? '비공개 상태예요. 검수·공개에서 다시 공개할 수 있어요' : '구독(체험 포함)이 활성화되면 노출돼요'}</span></a>`);
+    if (!r.live) alerts.push(`<a class="todo hot" href="#space/${s.id}/review"><b>손님에게 보이지 않아요</b><span>${s.status === 'hidden' ? '비공개 상태예요. 검수·공개에서 다시 공개할 수 있어요' : '검수가 끝나면 바로 노출돼요'}</span></a>`);
     if (me.claim_n) alerts.push(`<a class="todo hot" href="#space/${s.id}/claims"><b>딜 코드 ${me.claim_n}건</b><span>예약을 확인하고 사용 처리해 주세요</span></a>`);
     if (a.paused_until && a.paused_until >= today()) alerts.push(`<a class="todo" href="#space/${s.id}/auto"><b>${h(a.paused_until)}까지 일시정지</b><span>자동 할인과 반복 딜이 멈춰 있어요</span></a>`);
     if (!a.open_cells && !a.ical_url) alerts.push(`<a class="todo" href="#space/${s.id}/pattern"><b>반복 공실을 정해 주세요</b><span>매주 비는 칸을 한 번만 열어 두면 매일 누르지 않아도 돼요</span></a>`);
@@ -273,7 +277,7 @@
     const can = ['draft', 'revision', 'rejected'].includes(s.status);
     return `<div class="panel"><h2>검수 · 공개 상태</h2><p>현재 상태: ${pill(STATUS, s.status)} ${s.review_note ? `<span class="mini">검수 메모: ${h(s.review_note)}</span>` : ''}</p>
       ${issues.length ? `<div class="issues"><b>제출 전에 채워 주세요</b><ul>${issues.map(i => `<li>${h(i)}</li>`).join('')}</ul></div>` : '<div class="issues ok">필수 항목이 모두 채워졌어요.</div>'}
-      <p class="hint">검수는 영업일 기준 24시간 안에 끝납니다. 승인되면 ${CFG.trialDays ? `${CFG.trialDays}일 무료 체험이 시작되고` : '구독 결제 후'} 딜 기능이 열립니다.</p>
+      <p class="hint">검수는 영업일 기준 24시간 안에 끝납니다. 승인되면 바로 공개되고 지역·인원·테마 목록과 검색에 올라갑니다. 등록비와 수수료는 없습니다.</p>
       <div class="actions"><button type="button" class="btn btn-p" data-act="submit-review" ${(!can || issues.length) ? 'disabled' : ''}>검수 제출</button>${s.status === 'approved' ? '<button type="button" class="btn btn-o" data-act="hide">일시 비공개</button>' : ''}${s.status === 'hidden' ? '<button type="button" class="btn btn-o" data-act="unhide">다시 공개</button>' : ''}</div></div>`;
   }
 
@@ -311,7 +315,7 @@
       else if (shown) main = `<span class="badge b-${shown.type.toLowerCase()}">${TYPE[shown.type]}</span><b>${won(shown.price)}</b><small>${ORIGIN[shown.origin] || ''}${shown.scheduled ? ` · ${h((shown.startsAt || '').slice(5, 16).replace('-', '/').replace('T', ' '))} 오픈` : ' · 노출 중'}</small>`;
       return `<td><div class="pv-cell ${c.status || 'none'}"><span class="pv-st">${ST_LABEL[c.status || '']}${c.source && c.source !== 'manual' ? `<i>${SRC[c.source]}</i>` : ''}</span>${main}${evt ? '<small class="ev">+이벤트</small>' : ''}${more ? `<small>외 ${more}건</small>` : ''}${c.notes.length ? `<small class="nt">${c.notes.join(' · ')}</small>` : ''}</div></td>`;
     };
-    return `${r.live ? '' : '<div class="issues">아직 공개·구독 전이라 손님에게는 보이지 않습니다. 아래 설정은 미리 해 두면 공개되는 순간부터 그대로 동작합니다.</div>'}
+    return `${r.live ? '' : '<div class="issues">아직 공개 전이라 손님에게는 보이지 않습니다. 아래 설정은 미리 해 두면 공개되는 순간부터 그대로 동작합니다.</div>'}
       <div class="panel auto-hero"><h2>자동 운영 <span class="mini">한 번 설정해 두면 매일 들어오지 않아도 할인이 알아서 열립니다</span></h2>
         ${a.paused_until ? `<div class="issues"><b>${h(a.paused_until)}까지 일시정지 중</b>${a.pause_note ? ` · ${h(a.pause_note)}` : ''}<br>이 기간에는 자동 할인과 반복 딜이 열리지 않습니다. 직접 만든 딜은 그대로 진행됩니다. <button type="button" class="link" data-auto="resume">지금 다시 시작</button></div>` : ''}
         <div class="auto-steps">
@@ -532,7 +536,7 @@
     const vac = await api(`/api/host/spaces/${s.id}/vacancies?from=${today()}&to=${addDays(today(), 13)}`);
     const vmap = new Map(vac.vacancies.map(v => [`${v.slot_id}|${v.date}`, v.status]));
     for (const d of next14) for (const sl of s.slots) { const k = `${sl.id}|${d}`; if (!vmap.has(k)) { const p = ((vac.pattern || {})[sl.id] || [])[dow(d)]; if (p) vmap.set(k, p); } }
-    return `${canMake ? '' : '<div class="issues">딜은 공간이 공개 상태이고 구독(체험 포함)이 활성화된 뒤 만들 수 있습니다.</div>'}
+    return `${canMake ? '' : '<div class="issues">딜은 공간이 검수를 통과해 공개된 뒤 만들 수 있습니다.</div>'}
       <div class="split"><div class="panel"><h2>딜 만들기</h2><form class="form" data-form="deal">
         <label>유형<select name="type"><option value="TIME">타임딜 — 정한 시간 창에만</option><option value="HOT">핫딜 — 기간·수량 특가</option><option value="FLASH">반짝딜 — 1~3시간, 1~2건</option><option value="EVENT">이벤트 — 혜택 제공</option><option value="TODAY">당일 할인(수동)</option><option value="TOMORROW">전날 할인(수동)</option></select></label>
         <label>대상 날짜·슬롯 <span class="mini">(비어 있음 표시된 칸은 주황)</span><div class="tgt-pick">${next14.map(d => s.slots.map(sl => { const st = vmap.get(`${sl.id}|${d}`) || ''; return `<label class="${st}"><input type="checkbox" name="target" value="${d}|${sl.id}" ${st === 'booked' || st === 'closed' ? 'disabled' : ''}>${d.slice(5).replace('-', '/')}(${DOW[dow(d)]}) ${h(sl.name)}</label>`; }).join('')).join('')}</div></label>
@@ -585,11 +589,37 @@
 
   /* ---- 구독 ---- */
   function tabSubscription(s) {
-    return `<div class="panel"><h2>구독 <span class="mini">공간 1개당 ${h(CFG.feeText || '월 30,000원')}</span></h2>
-      <p>상태: ${pill(SUB, s.subscription_status)} ${s.subscription_until ? `<span class="mini">${h(s.subscription_until)}까지</span>` : ''}</p>
-      <div class="issues ok" style="background:var(--paper);color:#333"><b>결제 방법 (정기결제 연동 전)</b><br>아래 계좌로 입금 후 "결제 요청"을 누르면 확인 후 구독이 활성화됩니다. 카드 정기결제는 준비 중입니다.<br><b>${h(CFG.bankAccount || '(계좌 안내)')}</b> · 입금자명: ${h(S.host?.name || '')}</div>
-      <form class="form" data-form="subrequest"><label>메모 (입금자명·개월 수 등)<input name="memo" placeholder="예: 홍길동 3개월 입금"></label><p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">결제 요청</button>${['trial', 'active', 'past_due'].includes(s.subscription_status) ? '<button type="button" class="btn btn-o" data-act="sub-cancel">해지</button>' : ''}</div></form>
-      <p class="hint">해지해도 남은 기간까지는 공개가 유지되고, 그 뒤 비공개로 전환됩니다. 문의: ${h(CFG.contactEmail || '')}${CFG.contactKakao ? ` · <a href="${h(CFG.contactKakao)}" target="_blank">카카오톡</a>` : ''}</p></div>`;
+    return `<div class="panel"><h2>이용 요금</h2><p>등록비, 노출비, 예약 수수료 모두 0원입니다. 검수를 통과한 공간은 따로 결제하지 않아도 계속 공개됩니다.</p><p class="hint">요금 정책이 바뀌면 최소 30일 전에 이 화면과 이메일로 먼저 알려 드립니다. 문의: ${h(CFG.contactEmail || '')}${CFG.contactKakao ? ` · <a href="${h(CFG.contactKakao)}" target="_blank">카카오톡</a>` : ''}</p></div>`;
+  }
+
+  /* ---------- 응대함 ---------- */
+  const REQ_ST = { new: ['답변 대기', 'warn'], accepted: ['가능 안내', 'ok'], declined: ['어려움 안내', ''], done: ['이용 완료', 'info'] };
+  const ago = dt => { if (!dt) return ''; const m = Math.floor((Date.now() - new Date(String(dt).replace(' ', 'T') + 'Z').getTime()) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : m < 10080 ? `${Math.floor(m / 1440)}일 전` : String(dt).slice(0, 10); };
+  const telFmt = p => String(p || '').replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3');
+  async function renderInbox(tab) {
+    let r; try { r = await api('/api/host/inbox'); } catch (e) { toast(e.message); location.hash = 'home'; return; }
+    S.inbox = r.counts; S.inboxData = r;
+    const c = r.counts;
+    const tabs = [['req', '예약 신청', c.req], ['inq', '문의', c.inq], ['rev', '리뷰', c.rev]];
+    const empty = t => `<div class="panel"><p class="muted">${t}</p></div>`;
+    let body = '';
+    if (tab === 'inq') {
+      body = r.inquiries.length ? r.inquiries.map(q => `<div class="panel ib ${q.answer ? '' : 'open'}"><div class="ib-h"><b>${h(q.space_name)}</b>${q.secret ? '<span class="pill">비공개 문의</span>' : ''}${q.answer ? '<span class="pill ok">답변 완료</span>' : '<span class="pill warn">답변 대기</span>'}<span class="mini">${h(q.nickname)} · ${ago(q.created_at)}</span></div><p class="ib-b">${h(q.body)}</p>
+        <form class="form ib-f" data-form="ib-reply" data-kind="inquiry" data-id="${q.id}"><label>${q.answer ? '답변 고치기' : '답변'}<textarea name="reply" rows="3" maxlength="800" required placeholder="요금, 가능 시간, 반입 가능 여부처럼 손님이 바로 판단할 수 있게 적어 주세요.">${h(q.answer || '')}</textarea></label><p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">${q.answer ? '답변 수정' : '답변 등록'}</button><a class="btn btn-o" href="/space/${h(q.slug)}#qna" target="_blank">공간 화면에서 보기</a></div></form></div>`).join('') : empty('아직 문의가 없어요. 문의와 답변은 공간 화면에 쌓여서 다음 손님의 질문을 줄여 줘요.');
+    } else if (tab === 'rev') {
+      body = r.reviews.length ? r.reviews.map(v => `<div class="panel ib ${v.reply ? '' : 'open'}"><div class="ib-h"><b>${h(v.space_name)}</b><span class="stars">${'★'.repeat(v.rating || 0)}${'☆'.repeat(5 - (v.rating || 0))}</span>${v.reply ? '<span class="pill ok">답글 완료</span>' : ''}<span class="mini">${h(v.nickname || '손님')} · ${ago(v.created_at)}</span></div><p class="ib-b">${h(v.body)}</p>
+        <form class="form ib-f" data-form="ib-reply" data-kind="review" data-id="${v.id}"><label>${v.reply ? '답글 고치기' : '답글'}<textarea name="reply" rows="2" maxlength="800" required placeholder="감사 인사와 함께, 아쉬웠던 점이 있다면 어떻게 고쳤는지 적어 주세요.">${h(v.reply || '')}</textarea></label><p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">${v.reply ? '답글 수정' : '답글 등록'}</button><a class="btn btn-o" href="/space/${h(v.slug)}#reviews" target="_blank">공간 화면에서 보기</a></div></form></div>`).join('') : empty('아직 리뷰가 없어요. 이용을 마친 손님에게 리뷰를 부탁해 보세요. 별점과 리뷰는 목록과 검색 결과에 함께 보여요.');
+    } else {
+      tab = 'req';
+      body = r.requests.length ? r.requests.map(q => `<div class="panel ib ${q.status === 'new' ? 'open' : ''}"><div class="ib-h"><b>${h(q.space_name)}</b>${pill(REQ_ST, q.status)}<span class="mini">${ago(q.created_at)} 접수</span></div>
+        <div class="ib-req"><div><span>희망 일시</span><b>${h(q.date)} (${DOW[dow(q.date)]}) · ${h(q.slot_name || '시간 협의')}</b></div><div><span>인원</span><b>${q.people}명</b></div><div><span>예약자</span><b>${h(q.name)}</b></div><div><span>연락처</span><b><a href="tel:${h(q.phone)}">${h(telFmt(q.phone))}</a></b></div></div>
+        ${q.message ? `<p class="ib-b">${h(q.message)}</p>` : ''}
+        <form class="form ib-f" data-form="ib-req" data-id="${q.id}"><label>손님에게 남길 말 ${q.member ? '<span class="mini">회원에게는 알림과 마이 화면으로 전달돼요</span>' : '<span class="mini">비회원 신청이에요. 전화나 문자로 직접 연락해 주세요</span>'}<textarea name="reply" rows="2" maxlength="800" placeholder="예: 가능합니다. 예약금 5만원 입금 후 확정되며, 계좌는 문자로 보내 드릴게요.">${h(q.host_reply || '')}</textarea></label><p class="msg"></p>
+        <div class="actions">${q.status === 'new' ? '<button class="btn btn-p" type="submit" data-do="accept">예약 가능</button><button class="btn btn-o" type="submit" data-do="decline">예약 어려움</button>' : q.status === 'accepted' ? '<button class="btn btn-p" type="submit" data-do="done">이용 완료 처리</button><button class="btn btn-o" type="submit" data-do="accept">안내 수정</button><button class="btn btn-o" type="submit" data-do="decline">어려움으로 변경</button>' : q.status === 'declined' ? '<button class="btn btn-o" type="submit" data-do="accept">가능으로 변경</button>' : '<button class="btn btn-o" type="submit" data-do="reopen">다시 열기</button>'}<a class="btn btn-o" href="sms:${h(q.phone)}">문자 보내기</a></div></form></div>`).join('') : empty('아직 예약 신청이 없어요. 공간 화면의 “예약 신청”으로 들어온 요청이 여기에 모여요. 반복 공실과 자동 할인을 켜 두면 노출이 늘어요.');
+    }
+    shell(`${adminBanner()}<div class="c-title"><a href="#home" class="btn btn-o back">‹ 목록</a><h1>응대함</h1><span class="sub">답할 일 ${c.total}건</span></div>
+      <nav class="c-tabs">${tabs.map(([k, l, n]) => `<a href="#inbox/${k}" class="${k === tab ? 'on' : ''}">${l}${n ? `<em>${n}</em>` : ''}</a>`).join('')}</nav>
+      <p class="hint">예약 신청은 손님이 날짜·인원을 보내 온 요청이에요. 가능 여부를 누르면 손님에게 알림이 가고, 결제는 평소 쓰는 방법으로 직접 안내하면 됩니다.</p>${body}`, '응대함');
   }
 
   /* ---------- 계정 ---------- */
@@ -664,6 +694,8 @@
         toast(id ? '반복 딜을 수정했어요.' : `반복 딜을 저장했어요.${r.made ? ` 다가오는 딜 ${r.made}건을 미리 준비했습니다.` : ''}`);
         renderSpace(sid, 'schedules');
       }
+      else if (kind === 'ib-reply') { await api('/api/host/inbox', { method: 'POST', body: { kind: f.dataset.kind, id: Number(f.dataset.id), reply: o.reply } }); toast('등록했어요. 손님에게 알림을 보냈어요.'); renderInbox(f.dataset.kind === 'review' ? 'rev' : 'inq'); }
+      else if (kind === 'ib-req') { const act = (e.submitter && e.submitter.dataset.do) || 'accept'; await api('/api/host/inbox', { method: 'POST', body: { kind: 'request', id: Number(f.dataset.id), action: act, reply: o.reply } }); toast({ accept: '예약 가능으로 안내했어요.', decline: '예약이 어렵다고 안내했어요.', done: '이용 완료로 처리했어요.', reopen: '다시 답변 대기로 돌렸어요.' }[act]); renderInbox('req'); }
       else if (kind === 'subrequest') { const r = await api(`/api/host/spaces/${sid}/subscription`, { method: 'POST', body: { action: 'request', memo: o.memo } }); msg.textContent = r.message; msg.classList.add('ok'); }
       else if (kind === 'account') { await api('/api/host/me', { method: 'PUT', body: o }); msg.textContent = '저장했어요.'; msg.classList.add('ok'); }
     } catch (err) { if (msg) { msg.textContent = err.message + (err.data?.issues ? ' ' + err.data.issues.join(' ') : ''); } else toast(err.message); }

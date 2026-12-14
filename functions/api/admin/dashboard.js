@@ -16,8 +16,13 @@ export const onRequestGet = api(async (context) => {
     one(db, `SELECT COUNT(*) AS n FROM spaces WHERE status = 'pending'`),
     all(db, `SELECT substr(created_at,1,10) AS day, COUNT(*) AS n FROM event_log WHERE type='click_channel' AND created_at >= datetime('now','-14 day') GROUP BY day ORDER BY day`),
   ]);
-  const paying = await one(db, `SELECT COUNT(*) AS n FROM spaces WHERE status='approved' AND subscription_status='active' AND (subscription_until IS NULL OR subscription_until >= ?)`, [today]);
-  const trial = await one(db, `SELECT COUNT(*) AS n FROM spaces WHERE status='approved' AND subscription_status='trial' AND (subscription_until IS NULL OR subscription_until >= ?)`, [today]);
-  const expiring = await all(db, `SELECT id, name, subscription_status, subscription_until FROM spaces WHERE status='approved' AND subscription_until BETWEEN ? AND date(?, '+7 day') ORDER BY subscription_until`, [today, today]);
-  return json({ ok: true, spaces, hosts, deals, claims, subs: subs.n, reports_open: reports.n, events: Object.fromEntries(events.map(e => [e.type, e.n])), pending: pending.n, paying: paying.n, trial: trial.n, expiring, recent });
+  const [v2, kp] = await Promise.all([
+    one(db, `SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM users WHERE created_at >= datetime('now','-7 day')) AS users7,
+      (SELECT COUNT(*) FROM posts WHERE status = 'ok') AS posts, (SELECT COUNT(*) FROM booking_requests WHERE status = 'new') AS req_new,
+      (SELECT COUNT(*) FROM booking_requests WHERE created_at >= datetime('now','-7 day')) AS req7,
+      (SELECT COUNT(*) FROM inquiries WHERE status = 'ok' AND (answer IS NULL OR answer = '')) AS inq_open,
+      (SELECT COUNT(*) FROM flags WHERE status = 'open') AS flags_open`),
+    all(db, `SELECT day, metric, n FROM kpi_daily WHERE day >= date(?, '-13 day') AND k = '' AND metric IN ('uv','pv')`, [today]),
+  ]);
+  return json({ ok: true, spaces, hosts, deals, claims, subs: subs.n, reports_open: reports.n, events: Object.fromEntries(events.map(e => [e.type, e.n])), pending: pending.n, recent, v2, visits: kp, today });
 });

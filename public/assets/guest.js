@@ -66,7 +66,7 @@
   /* ---- 딜 받기 ---- */
   function channelButtons(sp, link) {
     const b = [];
-    if (link) b.push(`<a class="btn btn-p btn-lg" href="${link}" target="_blank" rel="noopener" data-ch="link">${/naver/.test(link) ? '네이버 예약(딜 상품)으로 이동' : '딜 예약 페이지로 이동'}</a>`);
+    if (link) b.push(`<a class="btn btn-p btn-lg" href="${link}" target="_blank" rel="noopener" data-ch="link">${/naver/.test(link) ? '네이버 예약(특가 상품)으로 이동' : '딜 예약 페이지로 이동'}</a>`);
     if (sp.tel) b.push(`<a class="btn ${link ? 'btn-o' : 'btn-p'} btn-lg" href="tel:${sp.tel}" data-ch="tel">📞 전화로 예약 (${sp.tel})</a>`);
     if (sp.kakao) b.push(`<a class="btn btn-o btn-lg" href="${sp.kakao}" target="_blank" rel="noopener" data-ch="kakao">💬 카카오톡으로 예약</a>`);
     if (sp.url && !link) b.push(`<a class="btn btn-o btn-lg" href="${sp.url}" target="_blank" rel="noopener" data-ch="link">🔗 ${/naver/.test(sp.url) ? '네이버 예약' : '예약 페이지'}로 이동</a>`);
@@ -74,8 +74,8 @@
   }
   async function claim(dealId, link) {
     const sp = spaceData ? spaceData.booking : {};
-    if (link) { track({ type: 'click_channel', space_id: spaceData?.id, deal_id: dealId, channel: 'deal_link' }); window.open(link, '_blank', 'noopener'); toast('딜 전용 예약 페이지로 이동합니다'); return; }
-    const sheet = openSheet(`<h3>딜 받기</h3><p class="muted">휴대폰 번호로 딜 코드를 발급해 드려요. 예약할 때 코드를 말씀하시면 할인가가 적용됩니다.</p>
+    if (link) { track({ type: 'click_channel', space_id: spaceData?.id, deal_id: dealId, channel: 'deal_link' }); window.open(link, '_blank', 'noopener'); toast('특가 전용 예약 페이지로 이동합니다'); return; }
+    const sheet = openSheet(`<h3>특가 받기</h3><p class="muted">휴대폰 번호로 특가 코드를 발급해 드려요. 예약할 때 코드를 말씀하시면 할인가가 적용됩니다.</p>
       <form class="form" data-claim-form><label>휴대폰 번호<input name="phone" type="tel" inputmode="numeric" placeholder="01012345678" required autocomplete="tel"></label><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" name="agree" required style="height:auto"> 코드 발급을 위한 휴대폰 번호 수집에 동의합니다</label><p class="msg"></p><button class="btn btn-p btn-lg" type="submit">코드 받기</button></form>`);
     const form = $('form', sheet), msg = $('.msg', sheet);
     form.onsubmit = async (e) => {
@@ -106,7 +106,7 @@
 
   /* ---- 알림 구독 ---- */
   async function openSubscribe(presetRegion) {
-    const sheet = openSheet(`<h3>딜 알림 받기</h3><p class="muted">조건에 맞는 당일·전날 할인, 반짝딜이 열리면 알려드려요.</p>
+    const sheet = openSheet(`<h3>빈방·특가 알림 받기</h3><p class="muted">조건에 맞는 당일·전날 할인, 반짝딜이 열리면 알려드려요.</p>
       <form class="form" data-sub-form>
         <label>지역 (여러 개 선택)<div class="toggle-chips" data-regions><span class="muted">불러오는 중…</span></div></label>
         <label>요일<div class="toggle-chips">${['일', '월', '화', '수', '목', '금', '토'].map((d, i) => `<label><input type="checkbox" name="days" value="${i}">${d}</label>`).join('')}</div></label>
@@ -127,7 +127,7 @@
       const fd = new FormData(form);
       try {
         await api('/api/subscribe', { method: 'POST', body: { regions: fd.getAll('regions'), days: fd.getAll('days'), types: fd.getAll('types'), size: fd.get('size'), channel: fd.get('channel'), contact: fd.get('contact') } });
-        sheet.innerHTML = `<div class="grab"></div><button class="x" data-close aria-label="닫기">✕</button><h3>알림을 등록했어요</h3><p>조건에 맞는 딜이 열리면 바로 알려드릴게요. <a href="/me">마이</a>에서 관리할 수 있어요.</p><button type="button" class="btn btn-p" data-close>확인</button>`;
+        sheet.innerHTML = `<div class="grab"></div><button class="x" data-close aria-label="닫기">✕</button><h3>알림을 등록했어요</h3><p>조건에 맞는 특가가 열리면 바로 알려드릴게요. <a href="/me">마이</a>에서 관리할 수 있어요.</p><button type="button" class="btn btn-p" data-close>확인</button>`;
       } catch (err) { msg.textContent = err.message; }
     };
   }
@@ -151,7 +151,7 @@
       else shown.sort((a, b) => a.dataset.ends.localeCompare(b.dataset.ends));
       shown.forEach(c => grid.appendChild(c));
       let empty = grid.querySelector('.filter-empty');
-      if (!shown.length) { if (!empty) { empty = document.createElement('div'); empty.className = 'empty filter-empty'; empty.innerHTML = '<p>조건에 맞는 딜이 없어요. 필터를 줄여 보세요.</p>'; grid.appendChild(empty); } } else if (empty) empty.remove();
+      if (!shown.length) { if (!empty) { empty = document.createElement('div'); empty.className = 'empty filter-empty'; empty.innerHTML = '<p>조건에 맞는 특가가 없어요. 필터를 줄여 보세요.</p>'; grid.appendChild(empty); } } else if (empty) empty.remove();
     };
     $$('select', bar).forEach(s => s.addEventListener('change', apply));
   });

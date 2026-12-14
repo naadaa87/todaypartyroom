@@ -3,6 +3,8 @@ import { api, sessionCookie, COOKIE_GUEST } from '../../lib/auth.js';
 import { loadDealById, materializeAuto, logEvent, TYPE_ABBR } from '../../lib/deals.js';
 import { getSettings, one, run, insertId } from '../../lib/db.js';
 import { json, err, readBody, normalizePhone, isValidPhone, randomCode, nowStr } from '../../lib/util.js';
+import { currentUser, award, checkBadges } from '../../lib/members.js';
+import { bump } from '../../lib/kpi.js';
 
 export const onRequestPost = api(async (context) => {
   const { env, request } = context;
@@ -24,7 +26,10 @@ export const onRequestPost = api(async (context) => {
   const cookie = await sessionCookie(env, COOKIE_GUEST, { t: 'guest', phone }, 180);
   if (existing) return json({ ...payload, code: existing.code, reused: true }, 200, { 'set-cookie': cookie });
   let code; for (let i = 0; i < 5; i++) { code = `${TYPE_ABBR[card.type]}-${t.date.slice(5, 7)}${t.date.slice(8, 10)}-${randomCode(4)}`; if (!(await one(env.DB, 'SELECT id FROM claims WHERE code = ?', [code]))) break; }
-  await insertId(env.DB, `INSERT INTO claims (deal_id, space_id, phone, code, slot_id, date, price, base_price, expires_at) VALUES (?,?,?,?,?,?,?,?,?)`, [dealId, space.id, phone, code, t.slot.id, t.date, t.price, t.base, card.endsAt]);
+  const user = await currentUser(context);
+  const claimId = await insertId(env.DB, `INSERT INTO claims (deal_id, space_id, phone, code, slot_id, date, price, base_price, expires_at, user_id) VALUES (?,?,?,?,?,?,?,?,?,?)`, [dealId, space.id, phone, code, t.slot.id, t.date, t.price, t.base, card.endsAt, user ? user.id : null]);
+  if (user) { await award(env.DB, user.id, 'claim', `claim:${claimId}`); await checkBadges(env.DB, user.id); }
+  await bump(env.DB, 'claim');
   await run(env.DB, 'UPDATE deals SET claimed = claimed + 1 WHERE id = ?', [dealId]);
   await logEvent(env, 'claim', { space_id: space.id, deal_id: dealId, region_id: space.region_id });
   return json({ ...payload, code }, 200, { 'set-cookie': cookie });

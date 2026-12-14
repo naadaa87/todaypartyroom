@@ -31,12 +31,12 @@ export async function onRequestGet(context) {
       ${badge(row.type)} ${ended ? '<span class="badge b-ended">종료됨</span>' : ''}
       <h1>${esc(row.title || TYPE_LONG[row.type])} · ${esc(s.name)}</h1>
       <p class="sp-meta">${region ? esc(region.name) + ' · ' : ''}${s.capacity_std}~${s.capacity_max}명</p>
-      ${ended ? `<p class="lead">이 딜은 종료되었습니다. 같은 공간의 다른 딜이나 요금표를 확인해 보세요.</p><a class="btn btn-p" href="/space/${esc(s.slug)}">공간 상세 보기</a>` : `
+      ${ended ? `<p class="lead">이 특가는 종료되었습니다. 같은 공간의 다른 특가나 요금표를 확인해 보세요.</p><a class="btn btn-p" href="/space/${esc(s.slug)}">공간 상세 보기</a>` : `
       <ul class="deal-targets">${card.targets.map(t => `<li><span>${slotLabel(t)}</span>${row.type === 'EVENT' ? `<span class="p-now">${won(t.base)}</span>` : `<span class="p-base">${won(t.base)}</span><span class="p-now">${won(t.price)}</span><span class="p-rate">${t.rate}%</span>`}</li>`).join('')}</ul>
       ${card.benefit ? `<p class="deal-benefit">혜택: ${esc(card.benefit)}</p>` : ''}
       <p class="deal-cd">${countdown(card.endsAt, card.scheduled, card.next.startsAt)}${card.remaining != null ? ` · ${card.remaining}개 남음` : ''}</p>
       <div class="row-act">${card.scheduled ? '' : `<button type="button" class="btn btn-p btn-lg" data-claim="${esc(card.id)}" data-link="${esc(card.dealLink || '')}">이 딜로 예약</button>`}<button type="button" class="btn btn-o" data-share="${site}/space/${esc(s.slug)}/deal/${esc(id)}">공유</button></div>
-      <p class="muted">예약은 호스트가 정한 채널로 연결되며, 딜 전용 링크가 없으면 딜 코드가 발급됩니다.</p>`}
+      <p class="muted">예약은 호스트가 정한 채널로 연결되며, 특가 전용 링크가 없으면 특가 코드가 발급됩니다.</p>`}
     </div>
   </div>
 </div></section>

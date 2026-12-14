@@ -1,11 +1,13 @@
 // 공간 상세: /space/{slug}
 import { pageCtx, LIVE_SQL, LIVE_PARAMS } from '../../lib/page.js';
 import { loadDeals, tick, TYPE_LABEL, TYPE_LONG, slotBasePrice } from '../../lib/deals.js';
-import { layout, dealCard, cardGrid, sectionTitle, breadcrumbs, badge, priceBlock, countdown, photosOf, amenitiesOf, slotLabel } from '../../lib/html.js';
+import { layout, faqHtml, faqJsonLd, dealCard, cardGrid, sectionTitle, breadcrumbs, badge, priceBlock, countdown, photosOf, amenitiesOf, slotLabel } from '../../lib/html.js';
 import { one, all, regionUrl, regionPath, run } from '../../lib/db.js';
 import { currentHost } from '../../lib/auth.js';
 import { html, esc, won, todayStr, addDays, dateLabel, parseJSON } from '../../lib/util.js';
 import { notFound } from '../[[path]].js';
+import { spaceFacts, spaceFaq, priceRange } from '../../lib/seo.js';
+import { userChip, renderText } from '../../lib/community.js';
 import { getVacancyMap, getAutomationMap, effStatus } from '../../lib/availability.js';
 
 export async function onRequestGet(context) {
@@ -15,7 +17,7 @@ export async function onRequestGet(context) {
   const s = await one(p.db, `SELECT s.*, r.name AS region_name FROM spaces s LEFT JOIN regions r ON r.id = s.region_id WHERE s.slug = ?`, [slug]);
   if (!s) return notFound(p);
   const today = todayStr();
-  const live = s.status === 'approved' && ((['trial', 'active'].includes(s.subscription_status) && (!s.subscription_until || s.subscription_until >= today)) || (s.subscription_status === 'cancelled' && s.subscription_until && s.subscription_until >= today));
+  const live = s.status === 'approved';
   let preview = false;
   if (!live) {
     const host = await currentHost(context);
@@ -34,7 +36,13 @@ export async function onRequestGet(context) {
     getVacancyMap(p.db, [s.id], today, addDays(today, 1)),
   ]);
   const nearby = region ? (await loadDeals(p.env, settings, { areaIds: [region.id], dateFilter: 'upcoming', limit: 7 })).filter(c => c.space.id !== s.id).slice(0, 6) : [];
-  const photos = photosOf(s);
+  const photos = photosOf(s).map(x => String(x).replace('#keep', ''));
+  const [reviews, rstat, inquiries, wishN] = await Promise.all([
+    all(p.db, `SELECT rv.id, rv.rating, rv.body, rv.reply, rv.created_at, u.nickname, u.avatar, u.exp FROM reviews rv LEFT JOIN users u ON u.id = rv.user_id WHERE rv.space_id = ? AND rv.status = 'visible' ORDER BY rv.id DESC LIMIT 30`, [s.id]),
+    one(p.db, `SELECT COUNT(*) AS n, ROUND(AVG(rating), 1) AS avg FROM reviews WHERE space_id = ? AND status = 'visible' AND rating > 0`, [s.id]),
+    all(p.db, `SELECT q.id, q.body, q.secret, q.answer, q.answered_at, q.created_at, q.user_id, u.nickname, u.avatar, u.exp FROM inquiries q JOIN users u ON u.id = q.user_id WHERE q.space_id = ? AND q.status = 'ok' ORDER BY q.id DESC LIMIT 20`, [s.id]),
+    one(p.db, 'SELECT COUNT(*) AS n FROM wishlist WHERE space_id = ?', [s.id]),
+  ]);
   const dayPriced = slots.some(sl => (sl.price_fri && sl.price_fri !== sl.price_weekday) || (sl.price_sun && sl.price_sun !== sl.price_weekend));
   const selected = p.url.searchParams.get('deal');
   const path = region ? regionPath(regions, region) : [];
@@ -66,11 +74,14 @@ export async function onRequestGet(context) {
       <div class="deal-h">${badge(c.type)}<b>${esc(c.title || TYPE_LONG[c.type])}</b>${countdown(c.endsAt, c.scheduled, t.startsAt)}</div>
       <ul class="deal-targets">${c.targets.map(tt => `<li><span>${slotLabel(tt)}</span>${c.type === 'EVENT' ? `<span class="p-now">${won(tt.base)}</span>` : `<span class="p-base">${won(tt.base)}</span><span class="p-now">${won(tt.price)}</span><span class="p-rate">${tt.rate}%</span>`}</li>`).join('')}</ul>
       ${c.benefit ? `<p class="deal-benefit">혜택: ${esc(c.benefit)}</p>` : ''}
-      <div class="deal-f">${c.remaining != null ? `<span class="qty${c.remaining <= 1 ? ' low' : ''}">${c.remaining}개 남음</span>` : '<span class="qty">수량 제한 없음</span>'}${c.scheduled ? '' : `<button type="button" class="btn btn-p" data-claim="${esc(c.id)}" data-link="${esc(c.dealLink || '')}">${c.type === 'EVENT' ? '이 이벤트로 예약' : '이 딜로 예약'}</button>`}</div>
+      <div class="deal-f">${c.remaining != null ? `<span class="qty${c.remaining <= 1 ? ' low' : ''}">${c.remaining}개 남음</span>` : '<span class="qty">수량 제한 없음</span>'}${c.scheduled ? '' : `<button type="button" class="btn btn-p" data-claim="${esc(c.id)}" data-link="${esc(c.dealLink || '')}">${c.type === 'EVENT' ? '이 이벤트로 예약' : '이 특가로 예약'}</button>`}</div>
     </div>`;
   }).join('');
 
   const amen = amenitiesOf(s);
+  const facts = spaceFacts(s, slots, amen);
+  const faqs = spaceFaq(s, slots, amen, rstat);
+  const stars = (n) => '★'.repeat(Math.max(0, Math.min(5, n))) + '☆'.repeat(5 - Math.max(0, Math.min(5, n)));
   const bookingBtn = (() => {
     if (s.booking_type === 'tel' && s.booking_tel) return `<a class="btn btn-p btn-lg" href="tel:${esc(s.booking_tel)}" data-channel="tel" data-space="${s.id}">전화로 예약하기</a>`;
     if (s.booking_type === 'kakao' && s.booking_kakao) return `<a class="btn btn-p btn-lg" href="${esc(s.booking_kakao)}" target="_blank" rel="noopener" data-channel="kakao" data-space="${s.id}">카카오톡으로 예약하기</a>`;
@@ -86,20 +97,25 @@ export async function onRequestGet(context) {
     address: s.address ? { '@type': 'PostalAddress', streetAddress: s.address, addressLocality: path[0]?.name, addressRegion: path[1]?.name, addressCountry: 'KR' } : undefined,
     geo: s.lat && s.lng ? { '@type': 'GeoCoordinates', latitude: s.lat, longitude: s.lng } : undefined,
     maximumAttendeeCapacity: s.capacity_max,
+    priceRange: (() => { const pr = priceRange(slots); return pr ? `${won(pr[0])} ~ ${won(pr[1])}` : undefined; })(),
+    amenityFeature: amen.slice(0, 20).map(a => ({ '@type': 'LocationFeatureSpecification', name: a, value: true })),
+    aggregateRating: rstat && rstat.n ? { '@type': 'AggregateRating', ratingValue: String(rstat.avg), reviewCount: rstat.n, bestRating: '5', worstRating: '1' } : undefined,
+    review: reviews.slice(0, 5).map(r => ({ '@type': 'Review', reviewRating: { '@type': 'Rating', ratingValue: String(r.rating), bestRating: '5' }, author: { '@type': 'Person', name: r.nickname || '게스트' }, reviewBody: r.body.slice(0, 300), datePublished: String(r.created_at).slice(0, 10) })),
     telephone: s.booking_tel || undefined,
     makesOffer: deals.filter(c => c.type !== 'EVENT').flatMap(c => c.targets.map(t => ({ '@type': 'Offer', name: `${t.slot.name} (${t.slot.start_time}~${t.slot.end_time}) ${TYPE_LONG[c.type]}`, price: String(t.price), priceCurrency: 'KRW', priceSpecification: { '@type': 'PriceSpecification', price: String(t.base), priceCurrency: 'KRW', name: '정가' }, availability: 'https://schema.org/LimitedAvailability', validFrom: t.startsAt + ':00+09:00', validThrough: t.endsAt + ':00+09:00', url: c.virtual ? `${site}/space/${s.slug}?deal=${c.id}` : `${site}/space/${s.slug}/deal/${c.id}` }))),
   };
 
   const body = `
-${preview ? `<div class="notice">호스트 미리보기 — 이 공간은 아직 공개 상태가 아닙니다(상태: ${esc(s.status)} / 구독: ${esc(s.subscription_status)}).</div>` : ''}
-<section class="gallery" data-gallery><div class="gal-track">${photos.map((ph, i) => `<img src="${esc(ph)}" alt="${esc(s.name)} 사진 ${i + 1}" ${i ? 'loading="lazy"' : ''} width="800" height="600">`).join('')}</div><span class="gal-n">1/${photos.length}</span></section>
+${preview ? `<div class="notice">호스트 미리보기 — 이 공간은 아직 공개 전입니다. 검수가 끝나면 이 화면 그대로 공개돼요.</div>` : ''}
+<section class="gallery" data-gallery><div class="gal-track">${photos.map((ph, i) => `<img src="${esc(ph)}" alt="${esc(s.name)} ${region ? esc(region.name) + ' ' : ''}파티룸 사진 ${i + 1}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} width="800" height="600" onerror="this.remove()">`).join('')}</div><span class="gal-n">1/${photos.length}</span></section>
 <section class="sec sec-top sp-head"><div class="wrap">
   ${bc.html}
   <h1>${esc(s.name)}</h1>
-  <p class="sp-meta">${region ? `<a href="${regionUrl(regions, region)}">${esc(region.name)}</a> · ` : ''}${s.capacity_std}~${s.capacity_max}명${s.area_m2 ? ` · ${s.area_m2}㎡` : ''}${s.floor_info ? ` · ${esc(s.floor_info)}` : ''}</p>
+  <p class="sp-meta">${region ? `<a href="${regionUrl(regions, region)}">${esc(region.name)}</a> · ` : ''}${s.capacity_std}~${s.capacity_max}명${s.area_m2 ? ` · ${s.area_m2}㎡` : ''}${s.floor_info ? ` · ${esc(s.floor_info)}` : ''}${rstat.n ? ` · <a href="#reviews">★ ${rstat.avg} (${rstat.n})</a>` : ''}${wishN.n ? ` · 찜 ${wishN.n}` : ''}</p>
   ${s.intro ? `<p class="lead">${esc(s.intro)}</p>` : ''}
   ${themes.length ? `<div class="chips sm">${themes.map(t => `<a class="chip" href="/theme/${esc(t.slug)}">${esc(t.icon || '')} ${esc(t.name)}</a>`).join('')}</div>` : ''}
-  <div class="row-act"><button type="button" class="btn btn-o" data-share="${site}/space/${esc(s.slug)}">공유</button><button type="button" class="btn btn-o" data-open-subscribe data-region="${region ? region.id : ''}">비는 날 알림</button></div>
+  <div class="row-act"><button type="button" class="btn btn-o wish-btn" data-wish="${s.id}" aria-pressed="false">♡ 찜</button><button type="button" class="btn btn-o" data-cmp-add="${s.id}">비교 담기</button><button type="button" class="btn btn-o" data-share="${site}/space/${esc(s.slug)}">공유</button><button type="button" class="btn btn-o" data-open-subscribe data-region="${region ? region.id : ''}">비는 날 알림</button></div>
+  <div class="glance"><h2>한눈에 보기</h2><dl>${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>
 </div></section>
 
 <section class="sec"><div class="wrap">
@@ -108,8 +124,8 @@ ${preview ? `<div class="notice">호스트 미리보기 — 이 공간은 아직
 </div></section>
 
 <section class="sec" id="deals"><div class="wrap">
-  ${sectionTitle(`진행 중인 딜 <small>${deals.length}건</small>`)}
-  ${deals.length ? `<div class="deal-list">${dealBlocks}</div>` : `<p class="muted">지금 진행 중인 딜이 없어요. 비는 날이 생기면 알려드릴게요. <button type="button" class="link" data-open-subscribe data-region="${region ? region.id : ''}">알림 받기</button></p>`}
+  ${sectionTitle(`진행 중인 특가 <small>${deals.length}건</small>`)}
+  ${deals.length ? `<div class="deal-list">${dealBlocks}</div>` : `<p class="muted">지금 열린 특가가 없어요. 빈방 알림을 걸어 두면 특가가 열릴 때 알려 드려요. <button type="button" class="link" data-open-subscribe data-region="${region ? region.id : ''}">알림 받기</button></p>`}
 </div></section>
 
 <section class="sec"><div class="wrap">
@@ -120,6 +136,20 @@ ${preview ? `<div class="notice">호스트 미리보기 — 이 공간은 아직
   ${slots.map(sl => `<tr><td>${esc(sl.name)}</td><td>${esc(sl.start_time)}~${esc(sl.end_time)}${sl.kind === 'hourly' ? ' (시간당)' : ''}</td><td>${won(sl.price_weekday)}</td><td>${won(sl.price_weekend)}</td><td>${sl.base_people}명${sl.extra_fee ? ` · 추가 ${won(sl.extra_fee)}/인` : ''}</td></tr>`).join('')}
   </tbody></table>`}
   ${s.deposit_text ? `<p class="muted">${esc(s.deposit_text)}</p>` : ''}
+  ${slots.length ? `<div class="percap" data-percap><label>우리 인원 <input type="number" min="1" max="${s.capacity_max}" value="${Math.min(s.capacity_max, Math.max(s.capacity_std, 6))}" data-percap-n aria-label="인원">명이면</label><div data-percap-out></div><a class="link" href="/tools#split">음식값까지 넣어 계산하기 ›</a></div>` : ''}
+</div></section>
+
+<section class="sec" id="request"><div class="wrap">
+  ${sectionTitle('예약 신청')}
+  <p class="muted">날짜와 인원을 보내면 호스트가 가능 여부를 확인해 답해요. 신청만으로 예약이 확정되지는 않고, 결제는 호스트가 안내하는 방법으로 해요.</p>
+  <form class="form req-form" data-req-form="${s.id}">
+    <div class="row"><label>이용 날짜<input type="date" name="date" min="${today}" max="${addDays(today, 180)}" required></label><label>시간대<select name="slot_id"><option value="">호스트와 협의</option>${slots.map(sl => `<option value="${sl.id}">${esc(sl.name)} ${esc(sl.start_time)}~${esc(sl.end_time)}</option>`).join('')}</select></label></div>
+    <div class="row"><label>인원<input type="number" name="people" min="1" max="${Math.max(s.capacity_max, 1)}" value="${s.capacity_std}" required></label><label>예약자 이름<input name="name" maxlength="20" required autocomplete="name"></label></div>
+    <label>휴대폰 번호<input name="phone" inputmode="numeric" required placeholder="01012345678" autocomplete="tel"></label>
+    <label>호스트에게 남길 말(선택)<textarea name="message" rows="2" maxlength="500" placeholder="모임 종류, 궁금한 점 등을 적어 주세요"></textarea></label>
+    <label class="inline"><input type="checkbox" name="agree" value="1" required> <span>예약 확인을 위해 이름·연락처를 이 공간의 호스트에게 전달하는 데 동의합니다.</span></label>
+    <p class="msg"></p><button class="btn btn-p" type="submit" data-kpi="예약 신청">예약 신청 보내기</button>
+  </form>
 </div></section>
 
 ${s.description ? `<section class="sec"><div class="wrap">${sectionTitle('공간 소개')}<div class="prose">${esc(s.description).split(/\n{2,}/).map(x => `<p>${x.replace(/\n/g, '<br>')}</p>`).join('')}</div></div></section>` : ''}
@@ -130,18 +160,31 @@ ${(s.rules || s.refund_policy) ? `<section class="sec"><div class="wrap">${secti
   ${s.transport ? `<p class="muted">${esc(s.transport)}</p>` : ''}
   ${s.address ? `<div class="row-act"><a class="btn btn-o" href="https://map.naver.com/p/search/${encodeURIComponent(s.address)}" target="_blank" rel="noopener">네이버 지도에서 보기</a><button type="button" class="btn btn-o" data-copy="${esc(s.address)}">주소 복사</button></div>` : ''}
 </div></section>
-<section class="sec"><div class="wrap">${sectionTitle('호스트')}<p><b>${esc(hostRow ? hostRow.name : '')}</b> · 예약·환불 책임은 호스트에게 있습니다.</p>${otherSpaces.length ? `<div class="chips">${otherSpaces.map(o => `<a class="chip" href="/space/${esc(o.slug)}">${esc(o.name)}</a>`).join('')}</div>` : ''}</div></section>
-${nearby.length ? `<section class="sec"><div class="wrap">${sectionTitle(`${esc(region.name)}의 다른 딜`, '더 보기', regionUrl(regions, region))}${cardGrid(nearby.map(c => dealCard(c, { regions })))}</div></section>` : ''}
-<div class="bookbar"><div class="wrap bookbar-in"><div class="bb-info"><b>${esc(s.name)}</b><span>${deals.length ? `${deals.length}개 딜 진행 중` : '정가 예약'}</span></div>${subBtns}${bookingBtn}</div></div>
-<script type="application/json" id="space-data">${JSON.stringify({ id: s.id, slug: s.slug, name: s.name, booking: { type: s.booking_type, url: s.booking_url, tel: s.booking_tel, kakao: s.booking_kakao }, dealLink: s.deal_link, region: region ? region.id : null }).replace(/</g, '\\u003c')}</script>`;
+<section class="sec" id="reviews"><div class="wrap">
+  ${sectionTitle(`리뷰 <small>${rstat.n ? `★ ${rstat.avg} · ${rstat.n}개` : '아직 없어요'}</small>`)}
+  ${reviews.length ? `<div class="rv-list">${reviews.map(r => `<div class="rv"><div class="prow-m"><span class="rv-st" aria-label="별점 ${r.rating}점">${stars(r.rating)}</span>${r.nickname ? userChip(r) : '<span>게스트</span>'}<span>${esc(String(r.created_at).slice(0, 10))}</span><button type="button" class="link" data-flag="review" data-id="${r.id}">신고</button></div><p>${renderText(r.body)}</p>${r.reply ? `<div class="reply"><b>호스트 답글</b> ${renderText(r.reply)}</div>` : ''}</div>`).join('')}</div>` : '<p class="muted">다녀오셨다면 첫 리뷰를 남겨 주세요. 리뷰 1개에 50점이 쌓여요.</p>'}
+  <form class="form rv-form" data-review-form="${s.id}"><div class="star-pick" role="radiogroup" aria-label="별점">${[5, 4, 3, 2, 1].map(n => `<input type="radio" name="rating" id="st${n}" value="${n}"><label for="st${n}" title="${n}점">★</label>`).join('')}</div>
+    <textarea name="body" rows="3" maxlength="1500" placeholder="공간 상태, 시설, 호스트 응대 등 다음 분께 도움이 될 이야기를 20자 이상 적어 주세요."></textarea><p class="msg"></p><button class="btn btn-o" type="submit">리뷰 남기기</button></form>
+</div></section>
+<section class="sec" id="qna"><div class="wrap">
+  ${sectionTitle(`문의 <small>${inquiries.length}건</small>`)}
+  ${inquiries.length ? `<div class="iq-list">${inquiries.map(q => `<div class="iq" data-owner="${q.user_id}"><div class="prow-m">${userChip(q)}<span>${esc(String(q.created_at).slice(0, 10))}</span>${q.secret ? '<span class="tag">비공개</span>' : ''}</div><p class="iq-q"><b>Q.</b> ${q.secret ? '<span class="muted">작성자와 호스트만 볼 수 있는 문의예요.</span>' : renderText(q.body)}</p>${q.answer ? `<p class="iq-a"><b>A.</b> ${q.secret ? '<span class="muted">답변이 등록됐어요.</span>' : renderText(q.answer)}</p>` : '<p class="muted">호스트 답변을 기다리고 있어요.</p>'}</div>`).join('')}</div>` : '<p class="muted">궁금한 점을 남기면 호스트가 답해요.</p>'}
+  <form class="form iq-form" data-inquiry-form="${s.id}"><textarea name="body" rows="2" maxlength="800" placeholder="주차, 인원, 반입 가능한 음식 등 궁금한 점을 물어보세요."></textarea><label class="inline"><input type="checkbox" name="secret" value="1"> <span>호스트만 보게 하기</span></label><p class="msg"></p><button class="btn btn-o" type="submit">문의 남기기</button></form>
+</div></section>
+<section class="sec"><div class="wrap">${faqHtml(faqs)}</div></section>
+<section class="sec"><div class="wrap">${sectionTitle('호스트')}<p><b>${esc(hostRow ? hostRow.name : '')}</b> · 공간 정보와 요금은 호스트가 직접 올렸고, 예약·환불 책임은 호스트에게 있어요. <button type="button" class="link" data-flag="space" data-id="${s.id}">사실과 다른 정보 신고</button></p>${otherSpaces.length ? `<div class="chips">${otherSpaces.map(o => `<a class="chip" href="/space/${esc(o.slug)}">${esc(o.name)}</a>`).join('')}</div>` : ''}<p><a class="link" href="/community/write?board=review&space=${s.id}" data-need-login>이 공간 이야기를 커뮤니티에 쓰기 ›</a></p></div></section>
+${nearby.length ? `<section class="sec"><div class="wrap">${sectionTitle(`${esc(region.name)}의 다른 특가`, '더 보기', regionUrl(regions, region))}${cardGrid(nearby.map(c => dealCard(c, { regions })))}</div></section>` : ''}
+<div class="bookbar"><div class="wrap bookbar-in"><div class="bb-info"><b>${esc(s.name)}</b><span>${deals.length ? `${deals.length}개 특가 진행 중` : '정가 예약'}</span></div>${subBtns}<a class="btn btn-o btn-lg bb-req" href="#request">예약 신청</a>${bookingBtn}</div></div>
+<script type="application/json" id="space-data">${JSON.stringify({ id: s.id, slug: s.slug, name: s.name, booking: { type: s.booking_type, url: s.booking_url, tel: s.booking_tel, kakao: s.booking_kakao }, dealLink: s.deal_link, region: region ? region.id : null, slots: slots.map(sl => ({ name: sl.name, wk: sl.price_weekday, we: sl.price_weekend, base: sl.base_people, extra: sl.extra_fee || 0 })) }).replace(/</g, '\\u003c')}</script>`;
 
-  const dealSummary = deals.length ? `${TYPE_LONG[deals[0].type]} ${won(deals[0].minPrice)} 등 ${deals.length}개 딜 진행 중` : '비는 날 할인 알림 가능';
+  const dealSummary = deals.length ? `${TYPE_LONG[deals[0].type]} ${won(deals[0].minPrice)} 등 ${deals.length}개 특가 진행 중` : '비는 날 할인 알림 가능';
   return html(layout({
     settings, regions, region: p.region, site, bodyClass: 'has-bookbar',
-    title: `${s.name} — ${region ? region.name + ' ' : ''}파티룸 | ${s.capacity_std}~${s.capacity_max}명 | ${settings.site_name}`,
+    title: `${s.name} — ${region ? region.name + ' ' : ''}파티룸 요금·예약 | ${s.capacity_std}~${s.capacity_max}명 | ${settings.site_name}`,
+    keywords: `${s.name}, ${region ? region.name + ' 파티룸, ' : ''}파티룸 대여, ${s.capacity_max}명 파티룸, ${amen.slice(0, 5).join(', ')}`,
     description: `${region ? region.name + ' ' : ''}${s.name}. ${slots.map(sl => `${sl.name} ${won(sl.price_weekday)}~`).join(', ')}. ${dealSummary}. 편의시설·요금·위치 안내.`,
     canonical: `${site}/space/${s.slug}`, noindex: preview,
     og: { image: photos[0].startsWith('http') ? photos[0] : (photos[0].startsWith('/assets') ? `${site}/assets/og-default.png` : site + photos[0]) },
-    jsonld: [bc.ld, jsonld], body,
+    jsonld: [bc.ld, jsonld, faqJsonLd(faqs)], body,
   }));
 }

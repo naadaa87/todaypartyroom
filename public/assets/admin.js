@@ -17,7 +17,7 @@
   };
   const toast = m => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); };
   const pill = (map, k) => { const [t, c] = map[k] || [k, '']; return `<span class="pill ${c}">${t}</span>`; };
-  const NAV = [['dash', '대시보드'], ['review', '검수'], ['spaces', '공간'], ['hosts', '호스트'], ['deals', '딜 모니터링'], ['reports', '신고·문의'], ['subs', '알림 구독'], ['regions', '지역'], ['themes', '테마'], ['articles', '매거진'], ['settings', '설정']];
+  const NAV = [['dash', '대시보드'], ['kpi', 'KPI'], ['review', '검수'], ['spaces', '공간'], ['hosts', '호스트'], ['members', '회원'], ['community', '커뮤니티'], ['feedback', '리뷰·문의'], ['flags', '신고'], ['requests', '예약 신청'], ['deals', '딜 모니터링'], ['reports', '고객센터 접수'], ['subs', '알림 구독'], ['regions', '지역'], ['themes', '테마'], ['articles', '가이드 글'], ['settings', '설정']];
 
   function shell(inner, cur) {
     app.innerHTML = `<header class="c-hdr"><div class="c-hdr-in"><a class="logo" href="#dash"><span class="logo-t">오늘의파티룸</span><span class="logo-dot"></span></a><span class="pill" style="background:var(--navy);color:#fff">관리자</span><div class="who">${S.admin ? `<span>${h(S.admin.name || S.admin.email)}</span><button type="button" data-act="logout">로그아웃</button>` : ''}<a href="/" target="_blank">사이트</a></div></div></header><div class="c-wrap">${S.admin ? `<nav class="a-nav">${NAV.map(([k, l]) => `<a href="#${k}" class="${k === cur ? 'on' : ''}">${l}</a>`).join('')}</nav>` : ''}${inner}</div>`;
@@ -32,14 +32,14 @@
       if (st.needs_setup) return renderSetup();
       return renderLogin();
     }
-    const views = { dash, review, spaces, hosts, deals, reports, subs, regions, themes, articles, settings, space: spaceDetail, article: articleEdit };
+    const views = { dash, kpi, review, spaces, hosts, members, community, feedback, flags, requests, deals, reports, subs, regions, themes, articles, settings, space: spaceDetail, article: articleEdit };
     try { await (views[name] || dash)(id); } catch (e) { shell(`<div class="panel"><p class="msg">${h(e.message)}</p></div>`, name); }
   }
   window.addEventListener('hashchange', route);
 
   function renderInstall() {
     shell(`<div class="auth-box"><h1>DB 준비하기</h1><p class="muted">연결된 D1 데이터베이스에 오늘의파티룸 테이블과 기본 지역·테마·설정값을 만듭니다. 처음 한 번만 하면 됩니다.</p>
-    <form class="form" data-form="install"><label class="inline"><input type="checkbox" name="seed" checked> 샘플 공간 3곳과 매거진 글도 함께 넣기 <span class="mini">(화면 확인용, 나중에 설정 메뉴에서 한 번에 삭제 가능)</span></label><p class="msg"></p><button class="btn btn-p btn-lg" type="submit">DB 준비하기</button></form></div>`);
+    <form class="form" data-form="install"><label class="inline"><input type="checkbox" name="seed" checked> 샘플 공간 3곳도 함께 넣기 <span class="mini">(화면 확인용, 나중에 설정 메뉴에서 한 번에 삭제 가능)</span></label><p class="msg"></p><button class="btn btn-p btn-lg" type="submit">DB 준비하기</button></form></div>`);
   }
   function renderSetup() {
     shell(`<div class="auth-box"><h1>최초 관리자 만들기</h1><p class="muted">아직 관리자가 없습니다. 첫 관리자 계정을 만드세요. 이 화면은 한 번만 나타납니다.</p><form class="form" data-form="setup"><label>이름<input name="name" value="관리자"></label><label>이메일<input name="email" type="email" required></label><label>비밀번호 (10자 이상)<input name="password" type="password" minlength="10" required></label><p class="msg"></p><button class="btn btn-p btn-lg" type="submit">만들고 로그인</button></form></div>`);
@@ -52,13 +52,116 @@
   async function dash() {
     const d = await api('/api/admin/dashboard');
     const live = d.spaces.filter(x => x.status === 'approved').reduce((a, x) => a + x.n, 0);
-    const bars = d.recent.length ? (() => { const m = Math.max(1, ...d.recent.map(r => r.n)); return `<div class="bars">${d.recent.map(r => `<i style="height:${Math.round(r.n / m * 100)}%" title="${r.day} ${r.n}"></i>`).join('')}</div>`; })() : '<p class="muted">데이터 없음</p>';
-    shell(`<div class="c-title"><h1>대시보드</h1></div>
-    <div class="kpis"><div class="kpi pt"><b>${d.paying}</b><span>유료 구독 공간</span></div><div class="kpi"><b>${d.trial}</b><span>체험 중</span></div><div class="kpi"><b>${live}</b><span>공개 공간</span></div><div class="kpi"><b>${d.pending}</b><span>검수 대기 <a href="#review">›</a></span></div>
-    <div class="kpi"><b>${d.hosts.n}</b><span>호스트 (30일 신규 ${d.hosts.new30 || 0})</span></div><div class="kpi"><b>${d.claims.n || 0}</b><span>30일 코드 발급 (사용 ${d.claims.used || 0})</span></div><div class="kpi"><b>${d.subs}</b><span>알림 구독자</span></div><div class="kpi"><b>${d.reports_open}</b><span>미처리 신고 <a href="#reports">›</a></span></div></div>
-    <div class="split"><div class="panel"><h2>최근 14일 예약 채널 이동</h2>${bars}<p class="mini">30일 이벤트: 조회 ${d.events.view_space || 0} · 딜 클릭 ${d.events.click_deal || 0} · 채널 이동 ${d.events.click_channel || 0} · 구독 ${d.events.subscribe || 0}</p></div>
-    <div class="panel"><h2>7일 내 구독 만료</h2>${d.expiring.length ? `<table class="stat-tbl">${d.expiring.map(x => `<tr><td><a href="#space/${x.id}">${h(x.name)}</a></td><td>${pill(SUB, x.subscription_status)}</td><td>${h(x.subscription_until)}</td></tr>`).join('')}</table>` : '<p class="muted">없음</p>'}</div></div>
+    const v = d.v2 || {};
+    const vis = {}; for (const r of d.visits || []) (vis[r.day] = vis[r.day] || {})[r.metric] = r.n;
+    const tv = vis[d.today] || {};
+    const days = Object.keys(vis).sort();
+    const bars = days.length ? (() => { const m = Math.max(1, ...days.map(k => vis[k].uv || 0)); return `<div class="bars">${days.map(k => `<i style="height:${Math.round((vis[k].uv || 0) / m * 100)}%" title="${k} 방문자 ${vis[k].uv || 0} · 페이지뷰 ${vis[k].pv || 0}"></i>`).join('')}</div>`; })() : '<p class="muted">아직 방문 기록이 없어요.</p>';
+    const todo = [[d.pending, '검수 대기 공간', '#review'], [v.flags_open, '처리할 신고', '#flags'], [d.reports_open, '고객센터 접수', '#reports'], [v.req_new, '호스트 답변을 기다리는 예약 신청', '#requests'], [v.inq_open, '답변 없는 문의', '#feedback']].filter(x => x[0]);
+    shell(`<div class="c-title"><h1>대시보드</h1><div class="right"><a class="btn btn-o" href="#kpi">KPI 자세히</a></div></div>
+    <div class="kpis"><div class="kpi pt"><b>${(tv.uv || 0).toLocaleString()}</b><span>오늘 방문자</span></div><div class="kpi"><b>${(tv.pv || 0).toLocaleString()}</b><span>오늘 페이지뷰</span></div><div class="kpi"><b>${live}</b><span>공개 공간</span></div><div class="kpi"><b>${d.pending}</b><span>검수 대기 <a href="#review">›</a></span></div>
+    <div class="kpi"><b>${(v.users || 0).toLocaleString()}</b><span>회원 (7일 신규 ${v.users7 || 0})</span></div><div class="kpi"><b>${d.hosts.n}</b><span>호스트 (30일 신규 ${d.hosts.new30 || 0})</span></div><div class="kpi"><b>${v.req7 || 0}</b><span>7일 예약 신청</span></div><div class="kpi"><b>${d.claims.n || 0}</b><span>30일 특가 코드 (사용 ${d.claims.used || 0})</span></div></div>
+    <div class="split"><div class="panel"><h2>지금 처리할 일</h2>${todo.length ? `<div class="todos">${todo.map(([n, l, href]) => `<a class="todo" href="${href}"><b>${n}건</b><span>${l}</span></a>`).join('')}</div>` : '<p class="muted">밀린 일이 없어요.</p>'}</div>
+    <div class="panel"><h2>최근 14일 방문자</h2>${bars}<p class="mini">30일 합계: 공간 조회 ${d.events.view_space || 0} · 특가 클릭 ${d.events.click_deal || 0} · 예약 채널 이동 ${d.events.click_channel || 0} · 빈방 알림 ${d.events.subscribe || 0}</p></div></div>
     <div class="panel"><h2>30일 딜 생성</h2><table class="stat-tbl"><thead><tr><th>유형</th><th>출처</th><th>상태</th><th>건수</th></tr></thead><tbody>${d.deals.map(x => `<tr><td>${TYPE[x.type] || x.type}</td><td>${x.origin}</td><td>${x.status}</td><td>${x.n}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">없음</td></tr>'}</tbody></table></div>`, 'dash');
+  }
+
+  /* ---- KPI ---- */
+  const num = n => Number(n || 0).toLocaleString('ko-KR');
+  const delta = (cur, prev) => { if (!prev) return cur ? '<em class="up">신규</em>' : '<em>-</em>'; const p = Math.round((cur - prev) / prev * 100); return `<em class="${p > 0 ? 'up' : p < 0 ? 'down' : ''}">${p > 0 ? '▲' : p < 0 ? '▼' : ''} ${Math.abs(p)}%</em>`; };
+  function lineChart(dates, series) {
+    // series: [{ name, color, data }]
+    const W = 720, H = 220, L = 44, R = 12, T = 12, B = 26;
+    const max = Math.max(1, ...series.flatMap(x => x.data));
+    const step = Math.pow(10, Math.floor(Math.log10(max))); const top = Math.max(4, Math.ceil(max / step) * step);
+    const x = i => L + (dates.length > 1 ? i * (W - L - R) / (dates.length - 1) : (W - L - R) / 2), y = v => T + (H - T - B) * (1 - v / top);
+    const grid = [0, .25, .5, .75, 1].map(f => `<line x1="${L}" x2="${W - R}" y1="${y(top * f)}" y2="${y(top * f)}" stroke="#E8E8EC"/><text x="${L - 6}" y="${y(top * f) + 4}" text-anchor="end" font-size="11" fill="#8A8F99">${num(Math.round(top * f))}</text>`).join('');
+    const every = Math.max(1, Math.ceil(dates.length / 8));
+    const xl = dates.map((d, i) => i % every === 0 || i === dates.length - 1 ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#8A8F99">${d.slice(5).replace('-', '/')}</text>` : '').join('');
+    const lines = series.map(sr => `<polyline fill="none" stroke="${sr.color}" stroke-width="2" stroke-linejoin="round" points="${sr.data.map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/>${sr.data.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="${dates.length > 40 ? 1.5 : 3}" fill="${sr.color}"><title>${dates[i]} ${sr.name} ${num(v)}</title></circle>`).join('')}`).join('');
+    return `<div class="chart"><div class="lg">${series.map(sr => `<span><i style="background:${sr.color}"></i>${sr.name}</span>`).join('')}</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${series.map(x => x.name).join(', ')} 일별 추이">${grid}${xl}${lines}</svg></div>`;
+  }
+  const hbar = (rows, label = r => r.k, total) => { const m = Math.max(1, ...rows.map(r => r.n)); const sum = total || rows.reduce((a, r) => a + r.n, 0) || 1; return rows.length ? `<div class="hbars">${rows.map(r => `<div><span title="${h(label(r))}">${h(label(r))}</span><i><b style="width:${Math.max(2, Math.round(r.n / m * 100))}%"></b></i><em>${num(r.n)} <small>${Math.round(r.n / sum * 100)}%</small></em></div>`).join('')}</div>` : '<p class="muted">기록이 없어요.</p>'; };
+  async function kpi() {
+    const u = new URLSearchParams(location.hash.split('?')[1] || ''); const days = Number(u.get('days')) || 30;
+    const r = await api(`/api/admin/x/kpi?days=${days}`);
+    const s = r.sum, b = r.before, t = r.totals || {};
+    const card = (k, label, hint = '') => `<div class="kpi"><b>${num(s[k])}</b><span>${label} ${delta(s[k], b[k])}</span>${hint ? `<small>${hint}</small>` : ''}</div>`;
+    const rate = (a, c) => c ? (a / c * 100).toFixed(1) + '%' : '-';
+    const ser = k => r.series[k] || r.dates.map(() => 0);
+    const funnel = [['방문자', s.uv], ['공간 조회', s.view_space], ['예약 채널 클릭 + 예약 신청 + 특가 코드', s.click_channel + s.request + s.claim], ['예약 신청', s.request]];
+    const fm = Math.max(1, ...funnel.map(x => x[1]));
+    const hours = Array.from({ length: 24 }, (_, i) => { const k = String(i).padStart(2, '0'); return { k, n: (r.hours.find(x => x.k === k) || {}).n || 0 }; });
+    const hm = Math.max(1, ...hours.map(x => x.n));
+    shell(`<div class="c-title"><h1>KPI</h1><span class="sub">${r.from} ~ ${r.to} · 증감은 바로 앞 ${days}일과 비교</span><div class="right">${[[1, '오늘'], [7, '7일'], [14, '14일'], [30, '30일'], [90, '90일']].map(([d, l]) => `<a class="btn ${d === days ? 'btn-p' : 'btn-o'}" href="#kpi?days=${d}">${l}</a>`).join('')}</div></div>
+    <h2 class="k-h">방문</h2>
+    <div class="kpis">${card('uv', '방문자', '하루 단위로 중복을 뺀 수')}${card('pv', '페이지뷰', `1인당 ${s.uv ? (s.pv / s.uv).toFixed(1) : '-'}쪽`)}${card('newv', '처음 온 방문자', `전체의 ${rate(s.newv, s.uv)}`)}${card('search', '검색·조건 찾기')}</div>
+    <h2 class="k-h">예약으로 이어진 행동</h2>
+    <div class="kpis">${card('view_space', '공간 조회')}${card('request', '예약 신청', `공간 조회 대비 ${rate(s.request, s.view_space)}`)}${card('click_channel', '예약 채널 클릭', `공간 조회 대비 ${rate(s.click_channel, s.view_space)}`)}${card('claim', '특가 코드 발급')}${card('inquiry', '문의')}${card('wish', '찜')}${card('click_deal', '특가 클릭')}${card('subscribe', '빈방 알림 신청')}</div>
+    <h2 class="k-h">회원·커뮤니티</h2>
+    <div class="kpis">${card('signup', '회원 가입', `방문자 대비 ${rate(s.signup, s.uv)}`)}${card('post', '게시글')}${card('comment', '댓글')}${card('review', '리뷰')}</div>
+    <div class="panel"><h2>일별 방문 추이</h2>${lineChart(r.dates, [{ name: '방문자', color: '#FF5A1F', data: ser('uv') }, { name: '페이지뷰', color: '#1B2340', data: ser('pv') }])}</div>
+    <div class="panel"><h2>일별 예약 행동</h2>${lineChart(r.dates, [{ name: '공간 조회', color: '#1B2340', data: ser('view_space') }, { name: '예약 채널 클릭', color: '#FF5A1F', data: ser('click_channel') }, { name: '예약 신청', color: '#0E9F6E', data: ser('request') }])}</div>
+    <div class="split"><div class="panel"><h2>방문에서 예약 신청까지</h2><div class="funnel">${funnel.map(([l, n], i) => `<div><span>${l}</span><i><b style="width:${Math.max(2, Math.round(n / fm * 100))}%"></b></i><em>${num(n)}${i ? ` <small>${rate(n, funnel[0][1])}</small>` : ''}</em></div>`).join('')}</div><p class="mini">예약 신청 ${num(t.requests)}건 중 호스트가 답한 건 ${num(t.requests_replied)}건(${rate(t.requests_replied, t.requests)}), 답변 대기 ${num(t.requests_new)}건 · 누적 기준</p></div>
+    <div class="panel"><h2>공간 등록 현황</h2>${hbar(Object.entries(r.pipeline).map(([k, n]) => ({ k: (STATUS[k] || [k])[0], n })))}<p class="mini">누적: 회원 ${num(t.users)}명 · 호스트 ${num(t.hosts)}명 · 게시글 ${num(t.posts)}개 · 리뷰 ${num(t.reviews)}개 · 기간 내 호스트 가입 ${num(s.host_signup)} · 검수 신청 ${num(s.space_submit)}</p></div></div>
+    <div class="split"><div class="panel"><h2>어떤 화면을 많이 보나</h2>${hbar(r.page_types, x => r.page_type_label[x.k] || x.k)}</div>
+    <div class="panel"><h2>어디서 들어오나</h2>${hbar(r.refs)}<p class="mini">방문자가 그날 처음 들어올 때의 유입 사이트 기준이에요.</p></div></div>
+    <div class="split"><div class="panel"><h2>시간대별 페이지뷰</h2><div class="bars tall">${hours.map(x => `<i style="height:${Math.round(x.n / hm * 100)}%" title="${x.k}시 ${num(x.n)}"></i>`).join('')}</div><div class="bars-x"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>23시</span></div></div>
+    <div class="panel"><h2>기기 · 예약 채널</h2>${hbar(r.devices)}<h3 class="k-h3">손님이 누른 예약 채널</h3>${hbar(r.channels, x => ({ link: '예약 링크', tel: '전화', kakao: '카카오톡', deal: '특가 전용 링크', web: '홈페이지' }[x.k] || x.k || '기타'))}</div></div>
+    <div class="panel"><h2>많이 본 공간</h2><div class="tbl-wrap"><table class="stat-tbl"><thead><tr><th>공간</th><th>조회</th><th>예약 채널 클릭</th><th>예약 신청</th><th>클릭률</th></tr></thead><tbody>${r.top_spaces.map(x => `<tr><td><a href="#space/${x.id}">${h(x.name)}</a></td><td>${num(x.views)}</td><td>${num(x.clicks)}</td><td>${num(x.reqs)}</td><td>${rate(x.clicks, x.views)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">기록이 없어요.</td></tr>'}</tbody></table></div></div>
+    <div class="split"><div class="panel"><h2>많이 본 주소</h2><table class="stat-tbl"><tbody>${r.paths.map(x => `<tr><td><a href="${h(x.k)}" target="_blank">${h(decodeURIComponent(x.k))}</a></td><td>${num(x.n)}</td></tr>`).join('') || '<tr><td class="muted">기록이 없어요.</td></tr>'}</tbody></table></div>
+    <div class="panel"><h2>사이트 안 검색어</h2><table class="stat-tbl"><tbody>${r.searches.map(x => `<tr><td>${h(x.k)}</td><td>${num(x.n)}</td></tr>`).join('') || '<tr><td class="muted">아직 검색 기록이 없어요.</td></tr>'}</tbody></table><p class="mini">검색했는데 결과가 적은 지역·조건은 호스트를 모을 우선순위가 됩니다.</p></div></div>
+    <p class="hint">방문 수치는 사이트 자체 집계입니다. 검색 로봇과 관리자·호스트센터 화면은 빼고 셉니다. 검색 유입 키워드는 네이버 서치어드바이저와 구글 서치 콘솔에서 확인하세요.</p>`, 'kpi');
+  }
+
+  /* ---- 회원 ---- */
+  async function members() {
+    const u = new URLSearchParams(location.hash.split('?')[1] || ''); const q = u.get('q') || '', page = Number(u.get('page')) || 1, sort = u.get('sort') || '';
+    const r = await api(`/api/admin/x/members?q=${encodeURIComponent(q)}&page=${page}&sort=${sort}`);
+    const PV = { local: '이메일', google: '구글', kakao: '카카오' };
+    shell(`<div class="c-title"><h1>회원</h1><span class="sub">${num(r.total)}명</span></div>
+    <form class="filters-row" data-form="members-filter"><input name="q" value="${h(q)}" placeholder="닉네임·이메일"><select name="sort"><option value="">최근 가입순</option><option value="exp" ${sort === 'exp' ? 'selected' : ''}>점수 높은 순</option></select><button class="btn btn-o" type="submit">찾기</button></form>
+    <div class="tbl-wrap"><table class="a-tbl"><thead><tr><th>ID</th><th>회원</th><th>가입</th><th>등급·점수</th><th>활동</th><th>최근 로그인</th><th>상태</th><th></th></tr></thead><tbody>${r.members.map(m => `<tr><td>${m.id}</td><td><b>${h(m.avatar)} ${h(m.nickname)}</b>${m.host_id ? ' <span class="pill pt">호스트</span>' : ''}<br><span class="mini">${h(m.email || '-')}</span></td><td class="mini">${PV[m.provider] || m.provider}<br>${h((m.created_at || '').slice(0, 10))}</td><td>${m.level.icon} Lv.${m.level.lv} ${h(m.level.name)}<br><span class="mini">${num(m.exp)}점 · 연속 출석 ${m.streak}일</span></td><td class="mini">글 ${m.posts} · 댓글 ${m.comments} · 리뷰 ${m.reviews}</td><td class="mini">${h((m.last_login_at || '').slice(0, 10) || '-')}</td><td>${m.status === 'active' ? '<span class="pill ok">정상</span>' : '<span class="pill bad">정지</span>'}</td><td class="ops"><button class="btn btn-o" data-mem="points" data-id="${m.id}">점수</button><button class="btn btn-o" data-mem="${m.status === 'active' ? 'suspend' : 'activate'}" data-id="${m.id}">${m.status === 'active' ? '정지' : '정지 해제'}</button>${m.provider === 'local' ? `<button class="btn btn-o" data-mem="reset_password" data-id="${m.id}">임시 비밀번호</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">회원이 없어요.</td></tr>'}</tbody></table></div>${pagerA(`members?q=${encodeURIComponent(q)}&sort=${sort}`, r.page, r.pages)}`, 'members');
+  }
+  const pagerA = (base, page, pages) => pages > 1 ? `<div class="actions">${page > 1 ? `<a class="btn btn-o" href="#${base}&page=${page - 1}">‹ 이전</a>` : ''}<span class="mini">${page} / ${pages}</span>${page < pages ? `<a class="btn btn-o" href="#${base}&page=${page + 1}">다음 ›</a>` : ''}</div>` : '';
+
+  /* ---- 커뮤니티 ---- */
+  async function community() {
+    const u = new URLSearchParams(location.hash.split('?')[1] || ''); const board = u.get('board') || '', st = u.get('status') || '', q = u.get('q') || '', page = Number(u.get('page')) || 1;
+    const r = await api(`/api/admin/x/posts?board=${board}&status=${st}&q=${encodeURIComponent(q)}&page=${page}`);
+    shell(`<div class="c-title"><h1>커뮤니티</h1><span class="sub">${num(r.total)}개</span><div class="right"><a class="btn btn-o" href="/community/write?board=notice" target="_blank">공지 쓰기</a></div></div>
+    <form class="filters-row" data-form="community-filter"><select name="board"><option value="">전체 게시판</option>${Object.entries(r.boards).map(([k, v]) => `<option value="${k}" ${k === board ? 'selected' : ''}>${v}</option>`).join('')}</select><select name="status"><option value="">전체 상태</option><option value="ok" ${st === 'ok' ? 'selected' : ''}>공개</option><option value="hidden" ${st === 'hidden' ? 'selected' : ''}>가림</option><option value="deleted" ${st === 'deleted' ? 'selected' : ''}>삭제</option></select><input name="q" value="${h(q)}" placeholder="제목·내용·닉네임"><button class="btn btn-o" type="submit">찾기</button></form>
+    <div class="tbl-wrap"><table class="a-tbl"><thead><tr><th>ID</th><th>글</th><th>작성</th><th>반응</th><th>상태</th><th></th></tr></thead><tbody>${r.posts.map(p => `<tr><td>${p.id}</td><td><span class="pill">${h(r.boards[p.board] || p.board)}</span> ${p.pinned ? '<span class="pill info">고정</span>' : ''}${p.best ? '<span class="pill pt">베스트</span>' : ''}${p.flags ? `<span class="pill bad">신고 ${p.flags}</span>` : ''}<br><a href="/community/post/${p.id}" target="_blank"><b>${h(p.title)}</b></a><br><span class="mini">${h(p.excerpt)}</span></td><td class="mini">${h(p.nickname)}<br>${h((p.created_at || '').slice(0, 16))}</td><td class="mini">조회 ${p.views}<br>공감 ${p.likes} · 댓글 ${p.comments_n}</td><td>${p.status === 'ok' ? '<span class="pill ok">공개</span>' : p.status === 'hidden' ? '<span class="pill warn">가림</span>' : '<span class="pill">삭제</span>'}</td><td class="ops">${p.status === 'ok' ? `<button class="btn btn-o" data-post="hide" data-id="${p.id}">가리기</button>` : p.status === 'hidden' ? `<button class="btn btn-o" data-post="show" data-id="${p.id}">다시 공개</button>` : ''}<button class="btn btn-o" data-post="${p.best ? 'unbest' : 'best'}" data-id="${p.id}">${p.best ? '베스트 해제' : '베스트'}</button><button class="btn btn-o" data-post="${p.pinned ? 'unpin' : 'pin'}" data-id="${p.id}">${p.pinned ? '고정 해제' : '고정'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">글이 없어요.</td></tr>'}</tbody></table></div>${pagerA(`community?board=${board}&status=${st}&q=${encodeURIComponent(q)}`, r.page, r.pages)}
+    <p class="hint">베스트로 뽑으면 작성자에게 100점과 알림이 갑니다. 공지는 이 브라우저에서 회원 계정으로도 로그인한 상태일 때 쓸 수 있어요. 글쓴이는 그 회원 닉네임으로 표시됩니다.</p>`, 'community');
+  }
+
+  /* ---- 리뷰·문의 ---- */
+  async function feedback() {
+    const [rv, iq] = await Promise.all([api('/api/admin/x/reviews'), api('/api/admin/x/inquiries')]);
+    shell(`<div class="c-title"><h1>리뷰·문의</h1></div>
+    <div class="panel"><h2>리뷰 <span class="mini">최근 ${rv.reviews.length}개</span></h2><div class="tbl-wrap"><table class="a-tbl"><thead><tr><th>공간</th><th>별점</th><th>내용</th><th>작성</th><th>상태</th><th></th></tr></thead><tbody>${rv.reviews.map(v => `<tr><td><a href="/space/${h(v.slug)}#reviews" target="_blank">${h(v.space_name)}</a></td><td>${'★'.repeat(v.rating || 0)}</td><td>${h(v.body)}${v.reply ? `<br><span class="mini">↳ 호스트: ${h(v.reply)}</span>` : ''}</td><td class="mini">${h(v.nickname || '-')}<br>${h((v.created_at || '').slice(0, 10))}</td><td>${v.status === 'visible' ? '<span class="pill ok">공개</span>' : '<span class="pill warn">가림</span>'}</td><td class="ops"><button class="btn btn-o" data-x="reviews" data-id="${v.id}" data-action="${v.status === 'visible' ? 'hide' : 'show'}">${v.status === 'visible' ? '가리기' : '다시 공개'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">리뷰가 없어요.</td></tr>'}</tbody></table></div></div>
+    <div class="panel"><h2>문의 <span class="mini">최근 ${iq.inquiries.length}개</span></h2><div class="tbl-wrap"><table class="a-tbl"><thead><tr><th>공간</th><th>문의</th><th>답변</th><th>작성</th><th>상태</th><th></th></tr></thead><tbody>${iq.inquiries.map(v => `<tr><td><a href="/space/${h(v.slug)}#qna" target="_blank">${h(v.space_name)}</a></td><td>${v.secret ? '<span class="pill">비공개</span> ' : ''}${h(v.body)}</td><td>${v.answer ? h(v.answer) : '<span class="pill warn">답변 대기</span>'}</td><td class="mini">${h(v.nickname)}<br>${h((v.created_at || '').slice(0, 10))}</td><td>${v.status === 'ok' ? '<span class="pill ok">공개</span>' : '<span class="pill warn">가림</span>'}</td><td class="ops"><button class="btn btn-o" data-x="inquiries" data-id="${v.id}" data-action="${v.status === 'ok' ? 'hide' : 'show'}">${v.status === 'ok' ? '가리기' : '다시 공개'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">문의가 없어요.</td></tr>'}</tbody></table></div></div>`, 'feedback');
+  }
+
+  /* ---- 신고 ---- */
+  async function flags() {
+    const u = new URLSearchParams(location.hash.split('?')[1] || ''); const st = u.get('status') || 'open';
+    const r = await api(`/api/admin/x/flags?status=${st}`);
+    const T = { post: '게시글', comment: '댓글', review: '리뷰', inquiry: '문의', space: '공간' };
+    shell(`<div class="c-title"><h1>신고</h1><span class="sub">${r.flags.length}건</span><div class="right"><a class="btn ${st === 'open' ? 'btn-p' : 'btn-o'}" href="#flags">처리 전</a><a class="btn ${st === 'done' ? 'btn-p' : 'btn-o'}" href="#flags?status=done">처리됨</a></div></div>
+    <div class="tbl-wrap"><table class="a-tbl"><thead><tr><th>대상</th><th>내용</th><th>신고 사유</th><th>신고자</th><th></th></tr></thead><tbody>${r.flags.map(f => `<tr><td><span class="pill">${T[f.target_type] || f.target_type}</span></td><td>${f.link ? `<a href="${h(f.link)}" target="_blank">${h(f.target_text || '(지워진 대상)')}</a>` : h(f.target_text || '(지워진 대상)')}</td><td>${h(f.reason || '-')}</td><td class="mini">${h(f.reporter || '비회원')}<br>${h((f.created_at || '').slice(0, 16))}</td><td class="ops">${f.status === 'open' ? `${f.target_type !== 'space' ? `<button class="btn btn-p" data-x="flags" data-id="${f.id}" data-action="hide">가리고 닫기</button>` : `<a class="btn btn-o" href="#space/${f.target_id}">공간 보기</a>`}<button class="btn btn-o" data-x="flags" data-id="${f.id}" data-action="dismiss">문제없음</button>` : `<span class="pill">${f.status === 'done' ? '가림 처리' : '문제없음'}</span>`}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">신고가 없어요.</td></tr>'}</tbody></table></div>`, 'flags');
+  }
+
+  /* ---- 예약 신청 현황 ---- */
+  async function requests() {
+    const r = await api('/api/admin/x/requests');
+    const ST = { new: ['답변 대기', 'warn'], accepted: ['가능 안내', 'ok'], declined: ['어려움 안내', ''], done: ['이용 완료', 'info'] };
+    const bs = r.by_status; const total = Object.values(bs).reduce((a, b) => a + b, 0);
+    const mins = m => m == null ? '-' : m < 60 ? `${m}분` : m < 1440 ? `${Math.round(m / 60)}시간` : `${Math.round(m / 1440)}일`;
+    shell(`<div class="c-title"><h1>예약 신청</h1><span class="sub">누적 ${num(total)}건</span></div>
+    <div class="kpis"><div class="kpi pt"><b>${num(bs.new)}</b><span>답변 대기</span></div><div class="kpi"><b>${num(bs.accepted)}</b><span>가능 안내</span></div><div class="kpi"><b>${num(bs.declined)}</b><span>어려움 안내</span></div><div class="kpi"><b>${num(bs.done)}</b><span>이용 완료</span></div></div>
+    <div class="tbl-wrap"><table class="a-tbl"><thead><tr><th>ID</th><th>공간</th><th>희망 일시</th><th>인원</th><th>접수</th><th>상태</th><th>답변까지</th></tr></thead><tbody>${r.requests.map(q => `<tr><td>${q.id}</td><td><a href="/space/${h(q.slug)}" target="_blank"><b>${h(q.space_name)}</b></a><br><span class="mini">${h(q.host_name)}</span></td><td>${h(q.date)}<br><span class="mini">${h(q.slot_name || '')}</span></td><td>${q.people}명</td><td class="mini">${h((q.created_at || '').slice(0, 16))}</td><td>${pill(ST, q.status)}</td><td class="mini">${q.status === 'new' ? '-' : mins(q.reply_min)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">아직 예약 신청이 없어요.</td></tr>'}</tbody></table></div>
+    <p class="hint">답변 대기가 오래 쌓인 공간은 호스트 메뉴에서 호스트센터를 열어 직접 확인하거나 연락해 주세요. 손님 연락처는 해당 호스트에게만 보입니다.</p>`, 'requests');
   }
 
   /* ---- 검수 ---- */
@@ -67,7 +170,7 @@
     shell(`<div class="c-title"><h1>검수 대기</h1><span class="sub">${r.spaces.length}건</span></div>${table(r.spaces)}`, 'review');
   }
   function table(rows) {
-    return `<div class="tbl-wrap"><table class="a-tbl"><thead><tr><th>ID</th><th>공간</th><th>호스트</th><th>지역</th><th>상태</th><th>구독</th><th>사진/슬롯</th><th>수정</th><th></th></tr></thead><tbody>${rows.map(s => `<tr><td>${s.id}</td><td><b>${h(s.name)}</b><br><span class="mini">${h(s.review_note || '')}</span></td><td>${h(s.host_name)}<br><span class="mini">${h(s.host_email)} ${h(s.host_phone)}</span></td><td>${h(s.region_name || '-')}</td><td>${pill(STATUS, s.status)}</td><td>${pill(SUB, s.subscription_status)}<br><span class="mini">${h(s.subscription_until || '')}</span></td><td>${s.photo_n}장 / ${s.slot_n}개</td><td class="mini">${h((s.updated_at || '').slice(0, 10))}</td><td class="ops"><a class="btn btn-o" href="#space/${s.id}">열기</a></td></tr>`).join('') || '<tr><td colspan="9" class="muted">없음</td></tr>'}</tbody></table></div>`;
+    return `<div class="tbl-wrap"><table class="a-tbl"><thead><tr><th>ID</th><th>공간</th><th>호스트</th><th>지역</th><th>상태</th><th>사진/슬롯</th><th>수정</th><th></th></tr></thead><tbody>${rows.map(s => `<tr><td>${s.id}</td><td><b>${h(s.name)}</b><br><span class="mini">${h(s.review_note || '')}</span></td><td>${h(s.host_name)}<br><span class="mini">${h(s.host_email)} ${h(s.host_phone)}</span></td><td>${h(s.region_name || '-')}</td><td>${pill(STATUS, s.status)}</td><td>${s.photo_n}장 / ${s.slot_n}개</td><td class="mini">${h((s.updated_at || '').slice(0, 10))}</td><td class="ops"><a class="btn btn-o" href="#space/${s.id}">열기</a></td></tr>`).join('') || '<tr><td colspan="8" class="muted">없음</td></tr>'}</tbody></table></div>`;
   }
   async function spaces() {
     const u = new URLSearchParams(location.hash.split('?')[1] || '');
@@ -77,11 +180,10 @@
   }
   async function spaceDetail(id) {
     const r = await api(`/api/admin/spaces/${id}`); const s = r.space;
-    shell(`<div class="c-title"><a class="btn btn-o" href="#review" style="height:34px;padding:0 10px">‹</a><h1>${h(s.name)}</h1>${pill(STATUS, s.status)}${pill(SUB, s.subscription_status)}<div class="right"><a class="btn btn-o" href="/space/${h(s.slug)}" target="_blank">페이지 보기</a></div></div>
+    shell(`<div class="c-title"><a class="btn btn-o" href="#review" style="height:34px;padding:0 10px">‹</a><h1>${h(s.name)}</h1>${pill(STATUS, s.status)}<div class="right"><a class="btn btn-o" href="/space/${h(s.slug)}" target="_blank">페이지 보기</a></div></div>
     <div class="split"><div>
       <div class="panel"><h2>자동 검사</h2>${r.issues.length ? `<div class="issues"><ul>${r.issues.map(i => `<li>${h(i)}</li>`).join('')}</ul></div>` : '<div class="issues ok">필수 항목 충족</div>'}${r.duplicates.length ? `<div class="issues">같은 주소의 공간: ${r.duplicates.map(d => `#${d.id} ${h(d.name)}(${d.status})`).join(', ')}</div>` : ''}</div>
-      <div class="panel"><h2>판정</h2><form class="form" data-form="judge"><label>메모(호스트에게 표시)<textarea name="note" rows="3" placeholder="보완 요청 사유를 구체적으로">${h(s.review_note || '')}</textarea></label><div class="actions"><button class="btn btn-p" data-judge="approve">승인(공개)</button><button class="btn btn-o" data-judge="revision">보완 요청</button><button class="btn btn-o" data-judge="reject">반려</button>${s.status === 'approved' ? '<button class="btn btn-o" data-judge="hide">비공개</button>' : ''}${s.status === 'hidden' ? '<button class="btn btn-o" data-judge="unhide">공개 복구</button>' : ''}</div></form></div>
-      <div class="panel"><h2>구독</h2><form class="form" data-form="subscription"><div class="row3"><label>상태<select name="status">${Object.entries(SUB).map(([k, v]) => `<option value="${k}" ${k === s.subscription_status ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></label><label>만료일<input type="date" name="until" value="${h(s.subscription_until || '')}"></label><label>&nbsp;<button class="btn btn-o" type="submit">저장</button></label></div></form><div class="actions"><span class="mini">입금 확인 시:</span>${[1, 3, 6, 12].map(m => `<button type="button" class="btn btn-o" data-extend="${m}">+${m}개월 활성화</button>`).join('')}</div></div>
+      <div class="panel"><h2>판정</h2><form class="form" data-form="judge"><label>메모(호스트에게 표시)<textarea name="note" rows="3" placeholder="보완 요청 사유를 구체적으로. 승인하면 바로 공개되고 검색엔진에 새 주소를 알립니다.">${h(s.review_note || '')}</textarea></label><div class="actions"><button class="btn btn-p" data-judge="approve">승인(공개)</button><button class="btn btn-o" data-judge="revision">보완 요청</button><button class="btn btn-o" data-judge="reject">반려</button>${s.status === 'approved' ? '<button class="btn btn-o" data-judge="hide">비공개</button>' : ''}${s.status === 'hidden' ? '<button class="btn btn-o" data-judge="unhide">공개 복구</button>' : ''}</div></form></div>
       <div class="panel"><h2>정가 변경 이력</h2>${r.price_history.length ? `<table class="stat-tbl">${r.price_history.map(p => `<tr><td>${h(p.changed_at.slice(0, 10))}</td><td>${h(p.slot_name)}</td><td>${won(p.old_weekday)}/${won(p.old_weekend)} → <b>${won(p.new_weekday)}/${won(p.new_weekend)}</b></td></tr>`).join('')}</table>` : '<p class="muted">없음</p>'}</div>
     </div><div>
       <div class="panel"><h2>호스트</h2><p>${h(s.host_name)} · ${h(s.host_email)} · ${h(s.host_phone)}<br><span class="mini">사업자 ${h(s.biz_no || '-')} · 대표 ${h(s.representative || '-')}</span></p></div>
@@ -129,24 +231,37 @@
   }
   async function articles() {
     const r = await api('/api/admin/articles');
-    shell(`<div class="c-title"><h1>매거진</h1><div class="right"><a class="btn btn-p" href="#article/new">+ 새 글</a></div></div><div class="tbl-wrap"><table class="a-tbl"><thead><tr><th>ID</th><th>제목</th><th>분류</th><th>공개</th><th>수정</th><th></th></tr></thead><tbody>${r.articles.map(a => `<tr><td>${a.id}</td><td><b>${h(a.title)}</b><br><span class="mini">/magazine/${h(a.slug)}</span></td><td>${h(a.category)}</td><td>${a.published ? '<span class="pill ok">공개</span>' : '<span class="pill">비공개</span>'}</td><td class="mini">${h((a.updated_at || '').slice(0, 10))}</td><td class="ops"><a class="btn btn-o" href="#article/${a.id}">편집</a></td></tr>`).join('') || '<tr><td colspan="6" class="muted">없음</td></tr>'}</tbody></table></div>`, 'articles');
+    shell(`<div class="c-title"><h1>가이드 글</h1><div class="right"><a class="btn btn-p" href="#article/new">+ 새 글</a></div></div><div class="tbl-wrap"><table class="a-tbl"><thead><tr><th>ID</th><th>제목</th><th>분류</th><th>공개</th><th>수정</th><th></th></tr></thead><tbody>${r.articles.map(a => `<tr><td>${a.id}</td><td><b>${h(a.title)}</b><br><span class="mini">/magazine/${h(a.slug)}</span></td><td>${h(a.category)}</td><td>${a.published ? '<span class="pill ok">공개</span>' : '<span class="pill">비공개</span>'}</td><td class="mini">${h((a.updated_at || '').slice(0, 10))}</td><td class="ops"><a class="btn btn-o" href="#article/${a.id}">편집</a></td></tr>`).join('') || '<tr><td colspan="6" class="muted">없음</td></tr>'}</tbody></table></div>`, 'articles');
   }
   async function articleEdit(id) {
     const a = id === 'new' ? { title: '', summary: '', body: '', category: 'guide', region_id: '', published: 0 } : (await api(`/api/admin/articles/${id}`)).article;
     if (!S.regions) S.regions = (await api('/api/admin/regions')).regions;
-    shell(`<div class="c-title"><a class="btn btn-o" href="#articles" style="height:34px;padding:0 10px">‹</a><h1>${id === 'new' ? '새 글' : '글 편집'}</h1></div><div class="panel"><form class="form" data-form="article" data-id="${id}"><div class="row"><label>제목<input name="title" value="${h(a.title)}" required></label><label>영문 주소(slug)<input name="slug" value="${h(a.slug || '')}" placeholder="hongdae-partyroom-guide" ${id !== 'new' ? 'readonly' : ''}></label></div><div class="row3"><label>분류<select name="category">${['guide', 'region', 'host', 'report', 'season', 'party'].map(c => `<option value="${c}" ${a.category === c ? 'selected' : ''}>${{ guide: '가이드', region: '지역', host: '호스트 이야기', report: '시세 리포트', season: '시즌', party: '파티 준비' }[c]}</option>`).join('')}</select></label><label>연결 상권<select name="region_id"><option value="">없음</option>${S.regions.filter(r => r.level === 'area').map(r => `<option value="${r.id}" ${a.region_id === r.id ? 'selected' : ''}>${h(r.name)}</option>`).join('')}</select></label><label class="inline" style="align-self:end"><input type="checkbox" name="published" ${a.published ? 'checked' : ''}> 공개</label></div><label>요약(검색 설명, 80~120자)<input name="summary" value="${h(a.summary)}" maxlength="300"></label><label>본문 (빈 줄로 단락, "## 소제목", "- 목록", [링크 텍스트](/주소))<textarea name="body" rows="18">${h(a.body)}</textarea></label><p class="hint">소제목은 사람들이 실제로 묻는 질문 형태로 쓰고, 첫 문장에서 바로 답하세요. 숫자에는 기준일을 적습니다.</p><p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">저장</button>${id !== 'new' ? `<button type="button" class="btn btn-o" data-article-del="${id}">삭제</button>` : ''}</div></form></div>`, 'articles');
+    shell(`<div class="c-title"><a class="btn btn-o" href="#articles" style="height:34px;padding:0 10px">‹</a><h1>${id === 'new' ? '새 글' : '글 편집'}</h1></div><div class="panel"><form class="form" data-form="article" data-id="${id}"><div class="row"><label>제목<input name="title" value="${h(a.title)}" required></label><label>영문 주소(slug)<input name="slug" value="${h(a.slug || '')}" placeholder="hongdae-partyroom-guide" ${id !== 'new' ? 'readonly' : ''}></label></div><div class="row3"><label>분류<select name="category">${['guide', 'tip', 'region', 'host', 'report', 'season', 'party'].map(c => `<option value="${c}" ${a.category === c ? 'selected' : ''}>${{ guide: '가이드', tip: '이용 팁', region: '지역', host: '호스트 이야기', report: '시세 리포트', season: '시즌', party: '파티 준비' }[c]}</option>`).join('')}</select></label><label>연결 상권<select name="region_id"><option value="">없음</option>${S.regions.filter(r => r.level === 'area').map(r => `<option value="${r.id}" ${a.region_id === r.id ? 'selected' : ''}>${h(r.name)}</option>`).join('')}</select></label><label class="inline" style="align-self:end"><input type="checkbox" name="published" ${a.published ? 'checked' : ''}> 공개</label></div><label>요약(검색 설명, 80~120자)<input name="summary" value="${h(a.summary)}" maxlength="300"></label><label>본문 (빈 줄로 단락, "## 소제목", "- 목록", [링크 텍스트](/주소))<textarea name="body" rows="18">${h(a.body)}</textarea></label><label>자주 묻는 질문 (검색·AI 답변에 쓰이는 Q&A, "Q. 질문" 다음 줄에 "A. 답")<textarea name="faq_text" rows="8" placeholder="Q. 당일에도 파티룸 예약이 되나요?&#10;A. 비어 있는 시간대가 있으면 가능해요.">${h((() => { try { return JSON.parse(a.faq_json || '[]').map(f => `Q. ${f.q}\nA. ${f.a}`).join('\n\n'); } catch { return ''; } })())}</textarea></label><p class="hint">소제목은 사람들이 실제로 묻는 질문 형태로 쓰고, 첫 문장에서 바로 답하세요. 숫자에는 기준일을 적습니다.</p><p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">저장</button>${id !== 'new' ? `<button type="button" class="btn btn-o" data-article-del="${id}">삭제</button>` : ''}</div></form></div>`, 'articles');
   }
   async function settings() {
-    const r = await api('/api/admin/settings'); const s = r.settings;
+    const [r, it] = await Promise.all([api('/api/admin/settings'), api('/api/admin/x/integrations').catch(() => null)]); const s = r.settings;
     const F = (k, l, hint = '') => `<label>${l}<input name="${k}" value="${h(s[k] || '')}">${hint ? `<span class="mini">${hint}</span>` : ''}</label>`;
+    const ok = v => v ? '<span class="pill ok">연결됨</span>' : '<span class="pill warn">키 없음</span>';
     shell(`<div class="c-title"><h1>설정</h1></div><div class="panel"><form class="form" data-form="settings">
       <h2>사이트</h2><div class="row">${F('site_name', '사이트 이름')}${F('site_tagline', '한 줄 슬로건')}</div><div class="row">${F('company_name', '회사명')}${F('contact_email', '문의 이메일')}</div>${F('company_info', '사업자 정보(푸터)')}${F('contact_kakao', '카카오톡 채널 링크')}
-      <h2>호스트·구독</h2><div class="row3">${F('host_fee_text', '요금 문구')}${F('trial_days', '무료 체험 일수(0=없음)')}${F('bank_account', '입금 계좌 안내')}</div>
-      <h2>딜·검색</h2><div class="row">${F('deal_cutoff_minutes', '딜 종료 여유(슬롯 시작 N분 전)')}${F('index_min_spaces', '지역 허브 색인 허용 최소 공간 수')}</div>
+      <h2>도메인·검색 등록</h2><div class="row">${F('primary_host', '대표 도메인', '예: partyroom.life — 이 주소로 처음 접속되는 순간부터 다른 주소(pages.dev 등)는 자동으로 여기로 넘깁니다.')}<label>대표 도메인으로 넘기기<select name="domain_live"><option value="1" ${s.domain_live === '1' ? 'selected' : ''}>켜짐 (다른 주소 → 대표 도메인)</option><option value="" ${s.domain_live === '1' ? '' : 'selected'}>꺼짐 (도메인 연결 전)</option></select><span class="mini">도메인에 문제가 생기면 잠시 꺼 두세요.</span></label></div>
+      <div class="row3">${F('verify_naver', '네이버 서치어드바이저 확인 코드', 'HTML 태그의 content 값만')}${F('verify_google', '구글 서치 콘솔 확인 코드', 'HTML 태그의 content 값만')}${F('ga4_id', '구글 애널리틱스 측정 ID', 'G-로 시작 (선택)')}</div>
+      <h2>호스트</h2><div class="row">${F('host_fee_text', '요금 안내 문구')}${F('index_min_spaces', '지역 화면을 검색에 올릴 최소 공간 수')}</div>
+      <h2>특가</h2><div class="row">${F('deal_cutoff_minutes', '특가 종료 여유(이용 시작 N분 전)')}</div>
       <label>공휴일 (JSON 배열)<textarea name="holidays" rows="3" class="code">${h(s.holidays || '[]')}</textarea></label>
       <label>편의시설 목록 (JSON 배열)<textarea name="amenities" rows="3" class="code">${h(s.amenities || '[]')}</textarea></label>
       <label>함께하는 사이트(푸터, JSON: [{"name":"...","url":"..."}])<textarea name="footer_links" rows="3" class="code">${h(s.footer_links || '[]')}</textarea></label>
       <p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">저장</button></div></form></div>
+      ${it ? `<div class="panel"><h2>연동 상태</h2><table class="stat-tbl"><tbody>
+        <tr><td>대표 도메인</td><td>${h(it.primary_host || '-')} ${it.domain_live ? '<span class="pill ok">연결됨</span>' : '<span class="pill warn">아직 이 주소로 접속된 적 없음</span>'}</td></tr>
+        <tr><td>구글 로그인</td><td>${ok(it.google)} <span class="mini">환경 변수 GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET · 리디렉션 URI <code>${h(it.redirect.google)}</code></span></td></tr>
+        <tr><td>카카오 로그인</td><td>${ok(it.kakao)} <span class="mini">환경 변수 KAKAO_REST_KEY (선택: KAKAO_CLIENT_SECRET) · Redirect URI <code>${h(it.redirect.kakao)}</code></span></td></tr>
+        <tr><td>로그인 암호화 키</td><td>${it.session_secret ? '<span class="pill ok">설정됨</span>' : '<span class="pill bad">SESSION_SECRET 없음</span>'}</td></tr>
+        <tr><td>사진 저장소(R2)</td><td>${it.images ? '<span class="pill ok">연결됨</span>' : '<span class="pill">없음 (외부 사진 주소만 사용)</span>'}</td></tr>
+        <tr><td>사이트맵</td><td><a href="${h(it.sitemap)}" target="_blank">${h(it.sitemap)}</a> <span class="mini">서치어드바이저·서치 콘솔에 이 주소를 제출하세요</span></td></tr>
+        <tr><td>RSS · AI 안내 파일</td><td><a href="${h(it.rss)}" target="_blank">rss.xml</a> · <a href="${h(it.llms)}" target="_blank">llms.txt</a></td></tr>
+        <tr><td>색인 알림 키(IndexNow)</td><td><code>${h(it.indexnow_key)}</code> <span class="mini">공간 승인·가이드 글 공개 때 네이버·빙에 새 주소를 자동으로 알립니다</span></td></tr>
+      </tbody></table><p class="hint">로그인 키는 Cloudflare → Workers & Pages → 프로젝트 → 설정 → 변수 및 암호에 직접 넣습니다. 키가 없으면 로그인 화면에 해당 버튼이 나타나지 않아요.</p></div>` : ''}
       <div class="panel"><h2>DB 관리</h2><p class="mini" data-dbstate>상태 확인 중…</p><div class="actions"><button type="button" class="btn btn-o" data-db="install">DB 점검·업데이트</button><button type="button" class="btn btn-o" data-db="seed">샘플 데이터 넣기</button><button type="button" class="btn btn-o" data-db="remove_demo">샘플 데이터 삭제</button></div><p class="hint">DB 점검·업데이트는 빠진 테이블과 기본값만 채우고 기존 데이터는 건드리지 않습니다. 실제 오픈 전에는 샘플 데이터를 삭제하세요.</p></div>`, 'settings');
     try { const st = await api('/api/admin/install'); $('[data-dbstate]').textContent = `테이블 ${st.tables}개 · 관리자 ${st.admins}명 · 샘플 데이터 ${st.demo ? '있음' : '없음'} · 스키마 v${st.version}`; } catch (e) { $('[data-dbstate]').textContent = e.message; }
   }
@@ -161,6 +276,8 @@
       if (k === 'install') { const btn = $('button[type=submit]', f); btn.disabled = true; btn.textContent = '준비 중…'; await api('/api/admin/install', { method: 'POST', body: { action: 'install', seed: !!o.seed } }); toast('DB를 준비했어요. 이제 관리자 계정을 만드세요.'); route(); }
       else if (k === 'setup') { await api('/api/admin/setup', { method: 'POST', body: o }); S.admin = (await api('/api/admin/me')).admin; location.hash = 'dash'; route(); }
       else if (k === 'login') { await api('/api/admin/login', { method: 'POST', body: o }); S.admin = (await api('/api/admin/me')).admin; route(); }
+      else if (k === 'members-filter') { location.hash = `members?q=${encodeURIComponent(o.q)}&sort=${o.sort}`; }
+      else if (k === 'community-filter') { location.hash = `community?board=${o.board}&status=${o.status}&q=${encodeURIComponent(o.q)}`; }
       else if (k === 'spaces-filter') { location.hash = `spaces?status=${o.status}&q=${encodeURIComponent(o.q)}`; }
       else if (k === 'subscription') { await api(`/api/admin/spaces/${location.hash.split('/')[1]}`, { method: 'PUT', body: { action: 'subscription', status: o.status, until: o.until } }); toast('저장했어요.'); }
       else if (k === 'report') { const st = e.submitter?.value || 'resolved'; await api(`/api/admin/reports/${id}`, { method: 'PUT', body: { status: st, admin_note: o.admin_note } }); route(); }
@@ -174,6 +291,21 @@
   });
   document.addEventListener('click', async e => {
     const a = e.target.closest('[data-act=logout]'); if (a) { await api('/api/admin/logout', { method: 'POST' }); S.admin = null; route(); }
+    const mb = e.target.closest('[data-mem]'); if (mb) {
+      const act = mb.dataset.mem, body = { action: act };
+      if (act === 'points') { const a = prompt('더하거나 뺄 점수 (예: 100, -50)', '100'); if (a === null) return; body.amount = Number(a); const why = prompt('사유 (회원 알림에 함께 표시)', ''); if (why === null) return; body.reason = why; }
+      if (act === 'suspend' && !confirm('이 회원의 이용을 정지할까요? 로그인과 글쓰기가 막힙니다.')) return;
+      if (act === 'reset_password' && !confirm('임시 비밀번호를 새로 만들까요? 기존 비밀번호는 쓸 수 없게 됩니다.')) return;
+      try { const r = await api(`/api/admin/x/members/${mb.dataset.id}`, { method: 'PUT', body }); if (r.temp) prompt('임시 비밀번호입니다. 복사해서 회원에게 직접 전달해 주세요.', r.temp); else toast(r.message || '처리했어요.'); route(); } catch (err) { toast(err.message); }
+      return;
+    }
+    const pb = e.target.closest('[data-post]'); if (pb && pb.closest('.a-tbl')) {
+      const body = { action: pb.dataset.post };
+      if (body.action === 'hide') { const why = prompt('가리는 사유 (작성자 알림에 표시, 비워도 됩니다)', ''); if (why === null) return; body.reason = why; }
+      try { await api(`/api/admin/x/posts/${pb.dataset.id}`, { method: 'PUT', body }); toast('처리했어요.'); route(); } catch (err) { toast(err.message); }
+      return;
+    }
+    const xb = e.target.closest('[data-x]'); if (xb) { try { const r = await api(`/api/admin/x/${xb.dataset.x}/${xb.dataset.id}`, { method: 'PUT', body: { action: xb.dataset.action } }); toast(r.message || '처리했어요.'); route(); } catch (err) { toast(err.message); } return; }
     const ho = e.target.closest('[data-host-open]'); if (ho) { try { const r = await api(`/api/admin/hosts/${ho.dataset.hostOpen}`, { method: 'PUT', body: { action: 'impersonate' } }); window.open(r.url, '_blank'); } catch (err) { toast(err.message); } return; }
     const hc = e.target.closest('[data-host-cred]'); if (hc) {
       const email = prompt('호스트가 로그인할 이메일', /\.local$/.test(hc.dataset.email) ? '' : hc.dataset.email); if (email === null) return;
@@ -183,7 +315,7 @@
     }
     const hs = e.target.closest('[data-host]'); if (hs) { try { await api(`/api/admin/hosts/${hs.dataset.id}`, { method: 'PUT', body: { action: hs.dataset.host } }); route(); } catch (err) { toast(err.message); } }
     const ds = e.target.closest('[data-dealstop]'); if (ds && confirm('이 딜을 중지할까요?')) { try { await api(`/api/admin/deals/${ds.dataset.dealstop}`, { method: 'PUT', body: { action: 'stop' } }); route(); } catch (err) { toast(err.message); } }
-    const db = e.target.closest('[data-db]'); if (db) { const label = { install: 'DB 점검·업데이트를 실행할까요?', seed: '샘플 공간 3곳과 매거진 글을 넣을까요?', remove_demo: '샘플 데이터(공간 3곳·샘플 호스트·매거진 글)를 삭제할까요?' }[db.dataset.db]; if (confirm(label)) { try { await api('/api/admin/install', { method: 'POST', body: { action: db.dataset.db } }); toast('완료했어요.'); route(); } catch (err) { toast(err.message); } } }
+    const db = e.target.closest('[data-db]'); if (db) { const label = { install: 'DB 점검·업데이트를 실행할까요?', seed: '샘플 공간 3곳을 넣을까요?', remove_demo: '샘플 데이터(공간 3곳·샘플 호스트·매거진 글)를 삭제할까요?' }[db.dataset.db]; if (confirm(label)) { try { await api('/api/admin/install', { method: 'POST', body: { action: db.dataset.db } }); toast('완료했어요.'); route(); } catch (err) { toast(err.message); } } }
     const re = e.target.closest('[data-region-edit]'); if (re) regionEditor(Number(re.dataset.regionEdit));
     const ad = e.target.closest('[data-article-del]'); if (ad && confirm('삭제할까요?')) { await api(`/api/admin/articles/${ad.dataset.articleDel}`, { method: 'DELETE' }); location.hash = 'articles'; }
   });

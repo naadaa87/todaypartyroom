@@ -5,6 +5,9 @@ import { layout, dealCard, cardGrid, emptyState, sectionTitle, themeChips, hostC
 import { findRegionByPath, descendantAreaIds, regionUrl, regionPath, all } from '../lib/db.js';
 import { html, esc, won, parseJSON, todayStr } from '../lib/util.js';
 import { onRequestGet as home } from './index.js';
+import { listSummary } from '../lib/seo.js';
+import { CAPACITIES } from './spaces.js';
+import { BOARD_ORDER } from '../lib/community.js';
 
 export async function onRequestGet(context) {
   const parts = (context.params.path || []).filter(Boolean);
@@ -17,13 +20,15 @@ export async function onRequestGet(context) {
     if (r.status !== 404) return r;
   }
   const p = await pageCtx(context);
+  // 색인 알림(IndexNow) 소유 확인 파일: /{key}.txt
+  if (parts.length === 1 && p.settings.indexnow_key && first === `${p.settings.indexnow_key}.txt`) return new Response(p.settings.indexnow_key, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const region = findRegionByPath(p.regions, parts);
   if (!region || parts.length > 3) return notFound(p);
   return regionHub(p, region);
 }
 
 export function notFound(p) {
-  const body = `<section class="sec"><div class="wrap"><div class="empty"><h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 종료된 페이지입니다.</p><a class="btn btn-p" href="/deals/today">오늘 비는 파티룸 보기</a></div></div></section>`;
+  const body = `<section class="sec"><div class="wrap"><div class="empty"><h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 종료된 페이지입니다.</p><div class="hero-ctl"><a class="btn btn-p" href="/spaces">파티룸 찾기</a><a class="btn btn-o" href="/deals/today">오늘 특가 보기</a><a class="btn btn-o" href="/community">커뮤니티</a></div></div></div></section>`;
   return html(layout({ settings: p.settings, regions: p.regions, region: p.region, site: p.site, title: '페이지를 찾을 수 없어요 — ' + p.settings.site_name, noindex: true, body }), 404);
 }
 
@@ -51,8 +56,8 @@ async function regionHub(p, region) {
   const customFaq = parseJSON(region.faq_json, []);
   const faqs = [
     ...customFaq,
-    { q: `${region.name} 파티룸, 오늘 바로 예약할 수 있나요?`, a: today.length ? `네. 지금 기준 ${region.name}에서 오늘 비어 있는 파티룸은 ${today.length}곳이며, 당일 할인가로 예약할 수 있습니다. 예약은 각 공간이 정한 채널(네이버 예약·전화·카카오톡)로 연결됩니다.` : `현재 오늘 비어 있는 곳은 없지만, 내일 비는 곳은 ${tomorrow.length}곳입니다. 조건을 걸어 두면 딜이 열릴 때 알려드립니다.` },
-    { q: `${region.name} 파티룸 가격은 보통 얼마인가요?`, a: prices.length ? `등록된 ${spaces.length}곳의 평일 최저 요금 기준 ${won(minP)}부터 ${won(maxP)}까지입니다. 주말·공휴일은 요금이 다르며, 비는 날에는 정가 대비 할인가가 표시됩니다.` : `아직 등록된 공간이 적어 가격대를 안내하기 어렵습니다. 호스트 모집 중입니다.` },
+    { q: `${region.name} 파티룸, 오늘 바로 예약할 수 있나요?`, a: today.length ? `네. 지금 기준 ${region.name}에서 오늘 비어 있는 파티룸은 ${today.length}곳이며, 당일 할인가로 예약할 수 있습니다. 예약은 각 공간이 정한 채널(예약 링크·전화·카카오톡)이나 예약 신청으로 연결됩니다.` : `지금은 오늘 비어 있는 곳이 없고, 내일 비는 곳은 ${tomorrow.length}곳입니다. 빈방 알림을 걸어 두면 특가가 열릴 때 알려 드립니다.` },
+    { q: `${region.name} 파티룸 가격은 보통 얼마인가요?`, a: prices.length ? `등록된 ${spaces.length}곳의 평일 최저 요금 기준 ${won(minP)}부터 ${won(maxP)}까지입니다. 주말·공휴일은 요금이 다르며, 비는 날에는 정가 대비 할인가가 표시됩니다.` : `아직 등록된 공간이 적어 가격대를 안내하기 어렵습니다. 공간이 늘어나는 대로 안내합니다.` },
     { q: '당일예약할인과 전날예약할인은 무엇인가요?', a: '호스트가 비어 있다고 표시한 시간대가 당일(오늘) 또는 전날(내일)이 되면 호스트가 미리 정한 할인율이 자동으로 적용되는 특가입니다. 종료 시각과 남은 수량이 함께 표시됩니다.' },
   ];
   const noindex = live < settings.index_min_spaces;
@@ -73,10 +78,11 @@ async function regionHub(p, region) {
 
 <section class="sec"><div class="wrap">
   ${sectionTitle(`${esc(region.name)} 전체 파티룸 <small>${spaces.length}곳</small>`)}
-  ${cardGrid(spaces.map(s => spaceCard(s, s.min_price)), `<div class="empty"><p>${esc(region.name)}은 호스트 모집 중입니다. 파티룸을 운영하신다면 지금 등록해 보세요.</p><a class="btn btn-p" href="/host">호스트 알아보기</a></div>`)}
+  ${listSummary(region.name, spaces)}
+  ${cardGrid(spaces.map(s => spaceCard(s, s.min_price)), `<div class="empty"><p>${esc(region.name)}에는 아직 등록된 공간이 없어요. 파티룸을 운영하신다면 무료로 올려 보세요.</p><a class="btn btn-p" href="/host">호스트 안내 보기</a></div>`)}
 </div></section>
 
-<section class="sec"><div class="wrap">${sectionTitle('용도별로 찾기')}${themeChips(themes, `/theme/`)}</div></section>
+<section class="sec"><div class="wrap">${sectionTitle('용도별로 찾기')}${themeChips(themes, `/theme/`)}${sectionTitle('인원으로 찾기')}<div class="chips">${CAPACITIES.map(n => `<a class="chip" href="/capacity/${n}">${n}인 파티룸</a>`).join('')}</div></div></section>
 ${siblings.length ? `<section class="sec"><div class="wrap">${sectionTitle('주변 지역')}<div class="chips">${siblings.slice(0, 8).map(c => `<a class="chip" href="${regionUrl(regions, regions.byId.get(c.id))}">${esc(c.name)}<b>${countInRegion(regions, regions.byId.get(c.id), counts)}</b></a>`).join('')}</div></div></section>` : ''}
 <section class="sec"><div class="wrap">${faqHtml(faqs)}</div></section>
 ${hostCta(settings)}`;
@@ -97,7 +103,7 @@ async function sitemap(context, name) {
   const xml = (body) => new Response(body, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=600' } });
   const today = todayStr();
   if (name === 'sitemap.xml') {
-    const names = ['regions', 'spaces', 'themes', 'deals', 'magazine'];
+    const names = ['regions', 'spaces', 'themes', 'deals', 'magazine', 'community', 'pages'];
     return xml(`${xmlHead}<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${names.map(n => `<sitemap><loc>${site}/sitemap-${n}.xml</loc><lastmod>${today}</lastmod></sitemap>`).join('')}</sitemapindex>`);
   }
   let urls = [];
@@ -117,7 +123,13 @@ async function sitemap(context, name) {
     urls.push(...rows.map(r => ({ loc: `${site}/space/${r.slug}/deal/${r.id}`, freq: 'hourly', pri: '0.5' })));
   } else if (name === 'sitemap-magazine.xml') {
     const rows = await all(p.db, `SELECT slug, updated_at FROM articles WHERE published = 1`);
-    urls = [{ loc: `${site}/magazine`, freq: 'weekly', pri: '0.5' }, { loc: `${site}/host`, freq: 'monthly', pri: '0.6' }, ...rows.map(r => ({ loc: `${site}/magazine/${r.slug}`, lastmod: (r.updated_at || '').slice(0, 10), freq: 'monthly', pri: '0.5' }))];
+    urls = [{ loc: `${site}/magazine`, freq: 'weekly', pri: '0.6' }, ...rows.map(r => ({ loc: `${site}/magazine/${r.slug}`, lastmod: (r.updated_at || '').slice(0, 10), freq: 'monthly', pri: '0.7' }))];
+  } else if (name === 'sitemap-community.xml') {
+    const rows = await all(p.db, `SELECT id, updated_at, created_at FROM posts WHERE status = 'ok' ORDER BY id DESC LIMIT 5000`);
+    urls = [{ loc: `${site}/community`, freq: 'hourly', pri: '0.7' }, ...BOARD_ORDER.map(b => ({ loc: `${site}/community/${b}`, freq: 'hourly', pri: '0.6' })), ...rows.map(r => ({ loc: `${site}/community/post/${r.id}`, lastmod: String(r.updated_at || r.created_at || '').slice(0, 10), freq: 'weekly', pri: '0.5' }))];
+  } else if (name === 'sitemap-pages.xml') {
+    urls = [['/spaces', 'daily', '0.9'], ['/ranking', 'daily', '0.5'], ['/tools', 'monthly', '0.6'], ['/faq', 'monthly', '0.6'], ['/about', 'monthly', '0.5'], ['/host', 'monthly', '0.7'], ['/help', 'monthly', '0.3']].map(([u, freq, pri]) => ({ loc: site + u, freq, pri }));
+    urls.push(...CAPACITIES.map(n => ({ loc: `${site}/capacity/${n}`, freq: 'daily', pri: '0.7' })));
   } else return new Response('not found', { status: 404 });
   return xml(`${xmlHead}<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${u.loc}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}<changefreq>${u.freq}</changefreq><priority>${u.pri}</priority></url>`).join('')}</urlset>`);
 }

@@ -20,7 +20,7 @@ export const onRequestPost = api(async (context) => {
   const host = await requireHost(context);
   const s = await ownSpace(context.env, host, context.params.id);
   if (s.status !== 'approved') return err('공개(승인) 상태의 공간에서만 딜을 만들 수 있습니다.');
-  if (!(['trial', 'active'].includes(s.subscription_status) || (s.subscription_status === 'cancelled' && s.subscription_until >= todayStr()))) return err('구독이 활성화된 뒤 딜을 만들 수 있습니다.');
+  if (s.status !== 'approved') return err('딜은 공간이 검수를 통과해 공개된 뒤 만들 수 있습니다.');
   const b = await readBody(context.request);
   const type = ['TIME', 'HOT', 'FLASH', 'EVENT', 'TODAY', 'TOMORROW'].includes(b.type) ? b.type : null;
   if (!type) return err('딜 유형을 선택하세요.');

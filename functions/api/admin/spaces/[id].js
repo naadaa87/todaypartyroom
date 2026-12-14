@@ -3,6 +3,9 @@ import { api, requireAdmin } from '../../../../lib/auth.js';
 import { all, one, run, getSettings } from '../../../../lib/db.js';
 import { json, err, readBody, todayStr, addDays } from '../../../../lib/util.js';
 import { serializeSpace, checkReady } from '../../../../lib/host-api.js';
+import { award, checkBadges, notify } from '../../../../lib/members.js';
+import { canonicalSite, indexNow } from '../../../../lib/seo.js';
+import { bump } from '../../../../lib/kpi.js';
 export const onRequestGet = api(async (context) => {
   await requireAdmin(context);
   const s = await one(context.env.DB, 'SELECT s.*, h.name AS host_name, h.email AS host_email, h.phone AS host_phone, h.biz_no, h.representative FROM spaces s JOIN hosts h ON h.id = s.host_id WHERE s.id = ?', [Number(context.params.id)]);
@@ -23,10 +26,18 @@ export const onRequestPut = api(async (context) => {
     case 'approve': {
       const settings = await getSettings(db);
       let sub = s.subscription_status, until = s.subscription_until;
-      if (sub === 'none' || !sub) { if (settings.trial_days > 0) { sub = 'trial'; until = addDays(today, settings.trial_days); } else { sub = 'none'; } }
+      sub = 'active'; until = null; // 무료 플랫폼: 승인되면 바로 노출
       await run(db, "UPDATE spaces SET status = 'approved', review_note = ?, subscription_status = ?, subscription_until = ?, updated_at = datetime('now') WHERE id = ?", [note, sub, until, s.id]);
+      // 승인 즉시: 호스트(회원 연결 시)에게 알림·점수, 검색엔진에 새 주소 알림
+      const hu = await one(db, 'SELECT user_id FROM hosts WHERE id = ?', [s.host_id]);
+      if (hu && hu.user_id) { await award(db, hu.user_id, 'host_space', `space:${s.id}`); await checkBadges(db, hu.user_id); await notify(db, hu.user_id, 'space', `「${s.name}」 검수가 끝나 공개됐어요.`, `/space/${s.slug}`); }
+      if (s.status !== 'approved') await bump(db, 'space_approved', '');
+      context.waitUntil(indexNow(context.env, settings, canonicalSite(context.env, context.request, settings), [`/space/${s.slug}`, '/spaces', '/']));
       break; }
-    case 'revision': await run(db, "UPDATE spaces SET status = 'revision', review_note = ?, updated_at = datetime('now') WHERE id = ?", [note || '보완이 필요합니다.', s.id]); break;
+    case 'revision': { await run(db, "UPDATE spaces SET status = 'revision', review_note = ?, updated_at = datetime('now') WHERE id = ?", [note || '보완이 필요합니다.', s.id]);
+      const hu = await one(db, 'SELECT user_id FROM hosts WHERE id = ?', [s.host_id]);
+      if (hu && hu.user_id) await notify(db, hu.user_id, 'space', `「${s.name}」 검수에서 보완 요청이 있어요. 호스트센터에서 메모를 확인해 주세요.`, '/host/app');
+      break; }
     case 'reject': await run(db, "UPDATE spaces SET status = 'rejected', review_note = ?, updated_at = datetime('now') WHERE id = ?", [note || '등록 기준에 맞지 않습니다.', s.id]); break;
     case 'hide': await run(db, "UPDATE spaces SET status = 'hidden', review_note = ?, updated_at = datetime('now') WHERE id = ?", [note, s.id]); break;
     case 'unhide': await run(db, "UPDATE spaces SET status = 'approved', updated_at = datetime('now') WHERE id = ?", [s.id]); break;

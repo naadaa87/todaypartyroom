@@ -1,6 +1,7 @@
 // 전역 미들웨어: 오류 처리, 보안 헤더, DB 바인딩 확인, 배포 후 DB 자동 업데이트, 자동 운영 주기 실행
 import { ensureSchema } from '../lib/migrate.js';
 import { maybeRunAutomation } from '../lib/automation.js';
+import { canonicalRedirect } from '../lib/seo.js';
 export async function onRequest(context) {
   const { env, request } = context;
   const url = new URL(request.url);
@@ -12,6 +13,8 @@ export async function onRequest(context) {
   }
   try {
     await ensureSchema(env.DB);
+    const moved = await canonicalRedirect(env, request);
+    if (moved) return moved;
     const res = await context.next();
     if (context.waitUntil && !url.pathname.startsWith('/assets/')) context.waitUntil(maybeRunAutomation(env));
     const h = new Headers(res.headers);

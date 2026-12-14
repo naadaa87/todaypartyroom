@@ -266,3 +266,44 @@ textarea.code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
 .sp-item{min-width:0}
 @media(max-width:560px){.sp-item{flex-wrap:wrap}.sp-item .t{flex:1 1 200px}.sp-item .st{flex-direction:row;flex-wrap:wrap;width:100%;justify-content:flex-start;align-items:center}}
 @media(max-width:560px){.c-hdr .who>span,.c-hdr .who a[target=_blank]{display:none}.c-hdr-in{gap:8px}}
+
+/* ===== v2: 응대함 · KPI ===== */
+.inbox-link{position:relative;font-weight:800;color:var(--navy)}
+.inbox-link em,.c-tabs a em{display:inline-block;min-width:18px;height:18px;line-height:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--point);color:#fff;font-size:11px;font-weight:800;font-style:normal;text-align:center}
+.kpi[data-go]{cursor:pointer}
+.ib.open{border-left:4px solid var(--point)}
+.ib-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.ib-h b{color:var(--navy);font-size:15px}
+.ib-h .mini{margin-left:auto}
+.ib-b{white-space:pre-wrap;background:var(--paper);border-radius:8px;padding:10px 12px;font-size:14px;margin:8px 0}
+.ib-req{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.ib-req>div{border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.ib-req span{display:block;font-size:11px;color:var(--gray);font-weight:700}
+.ib-req b{font-size:14px;color:var(--navy)}
+.ib-req a{color:var(--point);text-decoration:underline}
+.ib-f{max-width:none;margin-top:8px}
+.ib .stars{color:#F5A623;letter-spacing:1px}
+.k-h{font-size:15px;margin:18px 0 8px;color:var(--navy)}
+.k-h3{font-size:13px;margin:14px 0 6px;color:var(--gray)}
+.kpi span em{font-style:normal;font-weight:700;font-size:11px;margin-left:4px;color:var(--gray)}
+.kpi span em.up{color:#0E8A5F}.kpi span em.down{color:#D43C33}
+.kpi small{display:block;font-size:11px;color:var(--gray);margin-top:2px}
+.chart svg{width:100%;height:auto;display:block}
+.chart .lg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#444;margin-bottom:6px}
+.chart .lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.hbars,.funnel{display:grid;gap:7px}
+.hbars>div,.funnel>div{display:grid;grid-template-columns:minmax(80px,32%) 1fr auto;gap:8px;align-items:center;font-size:13px}
+.hbars span,.funnel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#333}
+.funnel span{white-space:normal}
+.hbars i,.funnel i{display:block;height:10px;background:var(--paper);border-radius:5px;overflow:hidden}
+.hbars i b,.funnel i b{display:block;height:100%;background:var(--navy);border-radius:5px}
+.funnel i b{background:var(--point)}
+.hbars em,.funnel em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hbars small,.funnel small{color:var(--gray);font-weight:500}
+.bars.tall{height:90px}
+.bars-x{display:flex;justify-content:space-between;font-size:11px;color:var(--gray);margin-top:4px}
+.filters-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.filters-row input,.filters-row select{height:38px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:14px;background:#fff}
+.c-title .right .btn{height:34px;padding:0 12px;font-size:13px}
+code{background:var(--paper);border-radius:4px;padding:1px 5px;font-size:12px;word-break:break-all}
+@media(min-width:800px){.ib-req{grid-template-columns:repeat(4,1fr)}}
