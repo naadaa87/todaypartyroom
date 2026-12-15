@@ -35,11 +35,20 @@ export async function onRequestGet(context) {
 
   // 첫 화면 배너: 사진이 있는 공간으로 최대 5장
   const todayBySpace = new Map(); for (const c of today) if (!todayBySpace.has(c.space.id)) todayBySpace.set(c.space.id, c);
-  const withPhoto = recent.filter(realPhoto).slice(0, 5);
-  const slides = withPhoto.map((sp, i) => {
+  // 관리자 설정(hero_spaces: 'slug#사진번호, ...')이 있으면 그 공간·사진만 씁니다.
+  const picks = String(settings.hero_spaces || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 5).map(x => { const [slug, n] = x.split('#'); return { slug: slug.trim(), n: Math.max(1, Number(n) || 1) }; });
+  let heroList = [];
+  if (picks.length) {
+    const rows = await all(p.db, `SELECT id, slug FROM spaces WHERE slug IN (${picks.map(() => '?').join(',')})`, picks.map(x => x.slug));
+    const ids = rows.map(r => r.id);
+    const found = ids.length ? await liveSpaces(p.db, { ids, limit: 10 }) : [];
+    heroList = picks.map(pk => { const sp = found.find(f => f.slug === pk.slug); if (!sp) return null; const ph = photosOf(sp)[pk.n - 1]; return ph && ph !== PLACEHOLDER ? { sp, img: String(ph).replace('#keep', '') } : null; }).filter(Boolean);
+  }
+  if (!heroList.length) heroList = recent.filter(realPhoto).slice(0, 5).map(sp => ({ sp, img: realPhoto(sp) }));
+  const slides = heroList.map(({ sp, img }, i) => {
     const c = todayBySpace.get(sp.id);
-    if (i === 0) return { href: '/spaces', img: realPhoto(sp), alt: `${sp.name} 파티룸`, h: '누구나 올리고,<br>누구나 찾는 파티룸', p: '등록비·수수료 0원, 오늘 특가까지 한곳에서', main: true };
-    return { href: `/space/${sp.slug}`, img: realPhoto(sp), alt: `${sp.name} 파티룸`, h: esc(sp.name), p: `${esc(sp.region_name || '')} · ${sp.capacity_std}~${sp.capacity_max}명 · ${c ? `오늘 특가 ${c.maxRate}%` : (sp.min_price ? `${won(sp.min_price)}부터` : '요금 문의')}` };
+    if (i === 0) return { href: '/spaces', img, alt: `${sp.name} 파티룸`, h: '누구나 올리고,<br>누구나 찾는 파티룸', p: '등록비·수수료 0원, 오늘 특가까지 한곳에서', main: true };
+    return { href: `/space/${sp.slug}`, img, alt: `${sp.name} 파티룸`, h: esc(sp.name), p: `${esc(sp.region_name || '')} · ${sp.capacity_std}~${sp.capacity_max}명 · ${c ? `오늘 특가 ${c.maxRate}%` : (sp.min_price ? `${won(sp.min_price)}부터` : '요금 문의')}` };
   });
   if (!slides.length) slides.push({ href: '/spaces', img: '', alt: '', h: '누구나 올리고,<br>누구나 찾는 파티룸', p: '등록비·수수료 0원, 오늘 특가까지 한곳에서', main: true });
   const pad = (n) => String(n).padStart(2, '0');
