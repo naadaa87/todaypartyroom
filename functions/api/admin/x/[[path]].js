@@ -6,6 +6,7 @@ import { kpiReport, PAGE_TYPE_LABEL } from '../../../../lib/kpi.js';
 import { award, notify, levelOf, cleanText, checkBadges } from '../../../../lib/members.js';
 import { BOARDS } from '../../../../lib/community.js';
 import { canonicalSite } from '../../../../lib/seo.js';
+import { convertApplication, newClaimToken, APP_STATUS, PARTNER_STATUS, PARTNER_KINDS } from '../../../../lib/agent.js';
 
 const PAGE = 50;
 const paging = (url) => { const page = Math.max(1, toInt(url.searchParams.get('page'), 1)); return { page, off: (page - 1) * PAGE }; };
@@ -177,6 +178,56 @@ const R = {
       all(db, `SELECT status, COUNT(*) AS n FROM booking_requests GROUP BY status`),
     ]);
     return json({ ok: true, requests: rows, by_status: Object.fromEntries(st.map(r => [r.status, r.n])), page });
+  },
+
+  /* ---------- 입점 신청·제휴 제안·AI 연결 현황 ---------- */
+  'GET intake': async (ctx, url) => {
+    const db = ctx.env.DB;
+    const st = url.searchParams.get('status') || 'open';
+    const where = st === 'all' ? '1=1' : st === 'open' ? `status IN ('new','reviewing','need_info')` : 'status = ?';
+    const pa = ['all', 'open'].includes(st) ? [] : [st];
+    const [apps, ptns, ac, pc, usage, keys] = await Promise.all([
+      all(db, `SELECT * FROM host_applications WHERE ${where} ORDER BY id DESC LIMIT 100`, pa),
+      all(db, `SELECT * FROM partnership_inquiries WHERE ${st === 'open' ? `status IN ('new','reviewing')` : where} ORDER BY id DESC LIMIT 100`, pa),
+      all(db, `SELECT status, COUNT(*) AS n FROM host_applications GROUP BY status`),
+      all(db, `SELECT status, COUNT(*) AS n FROM partnership_inquiries GROUP BY status`),
+      all(db, `SELECT metric, k, SUM(n) AS n FROM kpi_daily WHERE day >= date('now', '+9 hours', '-29 day') AND metric IN ('mcp_call','mcp_client','api_call','agent_ua','discovery','application','partnership','request_src') GROUP BY metric, k ORDER BY n DESC`),
+      one(db, `SELECT COUNT(*) AS n, COUNT(DISTINCT host_id) AS hosts, SUM(calls) AS calls FROM host_agent_keys WHERE revoked = 0`),
+    ]);
+    const settings = await getSettings(db);
+    const site = canonicalSite(ctx.env, ctx.request, settings);
+    const pj = (v) => { try { return JSON.parse(v || '[]'); } catch { return []; } };
+    return json({ ok: true, site, app_status: APP_STATUS, partner_status: PARTNER_STATUS, partner_kinds: PARTNER_KINDS,
+      applications: apps.map(a => ({ ...a, photo_urls: pj(a.photo_urls_json), amenities: pj(a.amenities_json), wants: pj(a.wants_json) })), partnerships: ptns,
+      counts: { applications: Object.fromEntries(ac.map(r => [r.status, r.n])), partnerships: Object.fromEntries(pc.map(r => [r.status, r.n])) },
+      usage, keys });
+  },
+  'PUT applications': async (ctx, url, id, b) => {
+    const db = ctx.env.DB;
+    const settings = await getSettings(db);
+    const site = canonicalSite(ctx.env, ctx.request, settings);
+    if (b.action === 'convert') {
+      const r = await convertApplication(ctx.env, id);
+      return json({ ok: true, ...r, start_url: r.claim_token ? `${site}/host/app#start/${r.claim_token}` : '', message: r.existing_host ? '같은 이메일의 호스트 계정이 있어 그 계정에 공간 초안을 붙였습니다. 호스트에게 로그인해서 확인하라고 안내해 주세요.' : '호스트 계정과 공간 초안을 만들었습니다. 아래 시작 링크를 호스트 이메일·문자로 보내 주세요(14일 유효, 한 번만 보입니다).' });
+    }
+    if (b.action === 'relink') {
+      const a = await one(db, 'SELECT host_id FROM host_applications WHERE id = ?', [id]);
+      if (!a || !a.host_id) throw new HttpError('아직 계정을 만들지 않은 신청입니다.');
+      const h = await one(db, `SELECT password_hash FROM hosts WHERE id = ?`, [a.host_id]);
+      if (h && h.password_hash !== '!claim') throw new HttpError('호스트가 이미 비밀번호를 정했습니다. 비밀번호를 잊었다면 호스트 메뉴에서 처리해 주세요.');
+      const t = await newClaimToken(db, a.host_id);
+      return json({ ok: true, start_url: `${site}/host/app#start/${t}`, message: '새 시작 링크를 만들었습니다. 이전 링크는 더 이상 쓸 수 없습니다.' });
+    }
+    const status = Object.keys(APP_STATUS).includes(b.status) ? b.status : null;
+    if (!status) throw new HttpError('상태를 골라 주세요.');
+    await run(db, `UPDATE host_applications SET status = ?, admin_note = ?, updated_at = datetime('now') WHERE id = ?`, [status, cleanText(b.note, 500), id]);
+    return json({ ok: true, message: '바꿨어요.' });
+  },
+  'PUT partnerships': async (ctx, url, id, b) => {
+    const status = Object.keys(PARTNER_STATUS).includes(b.status) ? b.status : null;
+    if (!status) throw new HttpError('상태를 골라 주세요.');
+    await run(ctx.env.DB, `UPDATE partnership_inquiries SET status = ?, admin_note = ?, updated_at = datetime('now') WHERE id = ?`, [status, cleanText(b.note, 500), id]);
+    return json({ ok: true, message: '바꿨어요.' });
   },
 
   /* ---------- 로그인 연동·도메인 상태 ---------- */

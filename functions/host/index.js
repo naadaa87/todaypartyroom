@@ -21,7 +21,7 @@ export async function onRequestGet(context) {
   <h1>내 파티룸, <em>무료</em>로 올리고<br>빈 시간은 특가로 채우세요</h1>
   <p class="hero-p">등록비·노출비·수수료가 없습니다. 공간을 올리면 검수 후 바로 노출되고, 손님 응대와 타임세일까지 호스트센터 한곳에서 끝납니다.</p>
   <div class="hero-ctl"><a class="btn btn-p btn-lg" href="/host/app#signup">무료로 공간 올리기</a><a class="btn btn-o btn-lg" href="/host/app#login">호스트 로그인</a></div>
-  <p class="hero-live">이미 회원이라면 <a href="/me" data-host-link>지금 계정으로 바로 시작</a>할 수 있어요.</p>
+  <p class="hero-live">계정 없이 먼저 <a href="/host/apply">입점 신청</a>만 해도 됩니다. AI 비서로 신청하려면 <a href="/for-ai">AI 연결 안내</a>를 보세요.<br>이미 회원이라면 <a href="/me" data-host-link>지금 계정으로 바로 시작</a>할 수 있어요.</p>
   <div class="nums"><div><b>0원</b><span>등록비·수수료</span></div><div><b>10분</b><span>등록에 걸리는 시간</span></div><div><b>24시간</b><span>검수 완료 기준</span></div></div>
 </div></section>
 <section class="sec"><div class="wrap">

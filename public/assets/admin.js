@@ -17,7 +17,7 @@
   };
   const toast = m => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); };
   const pill = (map, k) => { const [t, c] = map[k] || [k, '']; return `<span class="pill ${c}">${t}</span>`; };
-  const NAV = [['dash', '대시보드'], ['kpi', 'KPI'], ['review', '검수'], ['spaces', '공간'], ['hosts', '호스트'], ['members', '회원'], ['community', '커뮤니티'], ['feedback', '리뷰·문의'], ['flags', '신고'], ['requests', '예약 신청'], ['deals', '딜 모니터링'], ['reports', '고객센터 접수'], ['subs', '알림 구독'], ['regions', '지역'], ['themes', '테마'], ['articles', '가이드 글'], ['settings', '설정']];
+  const NAV = [['dash', '대시보드'], ['kpi', 'KPI'], ['review', '검수'], ['spaces', '공간'], ['hosts', '호스트'], ['members', '회원'], ['community', '커뮤니티'], ['feedback', '리뷰·문의'], ['flags', '신고'], ['requests', '예약 신청'], ['intake', '입점·제휴·AI'], ['deals', '딜 모니터링'], ['reports', '고객센터 접수'], ['subs', '알림 구독'], ['regions', '지역'], ['themes', '테마'], ['articles', '가이드 글'], ['settings', '설정']];
 
   function shell(inner, cur) {
     app.innerHTML = `<header class="c-hdr"><div class="c-hdr-in"><a class="logo" href="#dash"><span class="logo-t">오늘의파티룸</span><span class="logo-dot"></span></a><span class="pill" style="background:var(--navy);color:#fff">관리자</span><div class="who">${S.admin ? `<span>${h(S.admin.name || S.admin.email)}</span><button type="button" data-act="logout">로그아웃</button>` : ''}<a href="/" target="_blank">사이트</a></div></div></header><div class="c-wrap">${S.admin ? `<nav class="a-nav">${NAV.map(([k, l]) => `<a href="#${k}" class="${k === cur ? 'on' : ''}">${l}</a>`).join('')}</nav>` : ''}${inner}</div>`;
@@ -32,7 +32,7 @@
       if (st.needs_setup) return renderSetup();
       return renderLogin();
     }
-    const views = { dash, kpi, review, spaces, hosts, members, community, feedback, flags, requests, deals, reports, subs, regions, themes, articles, settings, space: spaceDetail, article: articleEdit };
+    const views = { intake, dash, kpi, review, spaces, hosts, members, community, feedback, flags, requests, deals, reports, subs, regions, themes, articles, settings, space: spaceDetail, article: articleEdit };
     try { await (views[name] || dash)(id); } catch (e) { shell(`<div class="panel"><p class="msg">${h(e.message)}</p></div>`, name); }
   }
   window.addEventListener('hashchange', route);
@@ -57,7 +57,7 @@
     const tv = vis[d.today] || {};
     const days = Object.keys(vis).sort();
     const bars = days.length ? (() => { const m = Math.max(1, ...days.map(k => vis[k].uv || 0)); return `<div class="bars">${days.map(k => `<i style="height:${Math.round((vis[k].uv || 0) / m * 100)}%" title="${k} 방문자 ${vis[k].uv || 0} · 페이지뷰 ${vis[k].pv || 0}"></i>`).join('')}</div>`; })() : '<p class="muted">아직 방문 기록이 없어요.</p>';
-    const todo = [[d.pending, '검수 대기 공간', '#review'], [v.flags_open, '처리할 신고', '#flags'], [d.reports_open, '고객센터 접수', '#reports'], [v.req_new, '호스트 답변을 기다리는 예약 신청', '#requests'], [v.inq_open, '답변 없는 문의', '#feedback']].filter(x => x[0]);
+    const todo = [[d.pending, '검수 대기 공간', '#review'], [v.flags_open, '처리할 신고', '#flags'], [d.reports_open, '고객센터 접수', '#reports'], [v.req_new, '호스트 답변을 기다리는 예약 신청', '#requests'], [v.inq_open, '답변 없는 문의', '#feedback'], [v.apps_open, '확인할 입점 신청', '#intake'], [v.ptn_open, '새 제휴·협찬 제안', '#intake']].filter(x => x[0]);
     shell(`<div class="c-title"><h1>대시보드</h1><div class="right"><a class="btn btn-o" href="#kpi">KPI 자세히</a></div></div>
     <div class="kpis"><div class="kpi pt"><b>${(tv.uv || 0).toLocaleString()}</b><span>오늘 방문자</span></div><div class="kpi"><b>${(tv.pv || 0).toLocaleString()}</b><span>오늘 페이지뷰</span></div><div class="kpi"><b>${live}</b><span>공개 공간</span></div><div class="kpi"><b>${d.pending}</b><span>검수 대기 <a href="#review">›</a></span></div>
     <div class="kpi"><b>${(v.users || 0).toLocaleString()}</b><span>회원 (7일 신규 ${v.users7 || 0})</span></div><div class="kpi"><b>${d.hosts.n}</b><span>호스트 (30일 신규 ${d.hosts.new30 || 0})</span></div><div class="kpi"><b>${v.req7 || 0}</b><span>7일 예약 신청</span></div><div class="kpi"><b>${d.claims.n || 0}</b><span>30일 특가 코드 (사용 ${d.claims.used || 0})</span></div></div>
@@ -163,6 +163,47 @@
     <div class="tbl-wrap"><table class="a-tbl"><thead><tr><th>ID</th><th>공간</th><th>희망 일시</th><th>인원</th><th>접수</th><th>상태</th><th>답변까지</th></tr></thead><tbody>${r.requests.map(q => `<tr><td>${q.id}</td><td><a href="/space/${h(q.slug)}" target="_blank"><b>${h(q.space_name)}</b></a><br><span class="mini">${h(q.host_name)}</span></td><td>${h(q.date)}<br><span class="mini">${h(q.slot_name || '')}</span></td><td>${q.people}명</td><td class="mini">${h((q.created_at || '').slice(0, 16))}</td><td>${pill(ST, q.status)}</td><td class="mini">${q.status === 'new' ? '-' : mins(q.reply_min)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">아직 예약 신청이 없어요.</td></tr>'}</tbody></table></div>
     <p class="hint">답변 대기가 오래 쌓인 공간은 호스트 메뉴에서 호스트센터를 열어 직접 확인하거나 연락해 주세요. 손님 연락처는 해당 호스트에게만 보입니다.</p>`, 'requests');
   }
+
+  /* ---- 입점 신청·제휴 제안·AI 연결 ---- */
+  async function intake(id) {
+    const st = (location.hash.split('?')[1] || '').replace('status=', '') || 'open';
+    const r = await api('/api/admin/x/intake?status=' + st);
+    const AS = r.app_status, PS = r.partner_status;
+    const opt = (map, cur) => Object.entries(map).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${v}</option>`).join('');
+    const SRC = { web: '화면', mcp: 'AI(MCP)', agent: 'AI(API)', api: 'API' };
+    const use = (m) => r.usage.filter(u => u.metric === m);
+    const sum = (m) => use(m).reduce((a, u) => a + u.n, 0);
+    const list = (m, n = 8) => use(m).slice(0, n).map(u => `<li><span>${h(u.k || '-')}</span><b>${num(u.n)}</b></li>`).join('') || '<li class="muted">아직 없어요</li>';
+    const ca = r.counts.applications, cp = r.counts.partnerships;
+    const app = a => `<div class="intake-card"><div><b>#${a.id} ${h(a.space_name)}</b> ${pill(Object.fromEntries(Object.entries(AS).map(([k, v]) => [k, [v, k === 'new' ? 'warn' : k === 'approved' ? 'ok' : k === 'rejected' ? 'bad' : 'info']])), a.status)} <span class="meta">${h(SRC[a.source] || a.source)}${a.agent ? ' · ' + h(a.agent) : ''} · ${h(a.created_at)}</span></div>
+      <dl><dt>담당자</dt><dd>${h(a.contact_name)} · ${h(a.phone)} · ${h(a.email)}</dd><dt>주소·지역</dt><dd>${h(a.address || '-')} ${a.region_text ? '(' + h(a.region_text) + ')' : ''}</dd>
+      <dt>인원·요금</dt><dd>${[a.capacity_std || a.capacity_max ? `${a.capacity_std || '?'}~${a.capacity_max || '?'}명` : '', a.price_from ? won(a.price_from) + '부터' : '', h(a.space_type || '')].filter(Boolean).join(' · ') || '-'}</dd>
+      ${a.booking_url || a.place_url || a.sns_url ? `<dt>링크</dt><dd>${[a.booking_url, a.place_url, a.sns_url].filter(Boolean).map(u => `<a href="${h(u)}" target="_blank" rel="noopener">${h(u)}</a>`).join('<br>')}</dd>` : ''}
+      ${a.amenities.length ? `<dt>시설</dt><dd>${h(a.amenities.join(', '))}</dd>` : ''}${a.photo_urls.length ? `<dt>사진</dt><dd>${a.photo_urls.length}장 ${a.photo_urls.slice(0, 3).map(u => `<a href="${h(u)}" target="_blank" rel="noopener">보기</a>`).join(' ')}</dd>` : ''}
+      ${a.description ? `<dt>소개</dt><dd>${h(a.description)}</dd>` : ''}${a.wants.length ? `<dt>원하는 것</dt><dd>${h(a.wants.join(', '))}</dd>` : ''}${a.memo ? `<dt>메모</dt><dd>${h(a.memo)}</dd>` : ''}
+      ${a.space_id ? `<dt>공간 초안</dt><dd><a href="#space/${a.space_id}">공간 #${a.space_id}</a> · 호스트 #${a.host_id}</dd>` : ''}</dl>
+      <form class="form" data-intake-app="${a.id}"><div class="row"><label>상태<select name="status">${opt(AS, a.status)}</select></label><label>안내 메모(보완·반려 사유는 신청자에게 보여요)<input name="note" value="${h(a.admin_note || '')}" maxlength="500"></label></div>
+      <div class="actions"><button class="btn btn-o" type="submit">상태 저장</button>${a.space_id ? `<button type="button" class="btn btn-o" data-intake-relink="${a.id}">시작 링크 다시 만들기</button>` : `<button type="button" class="btn btn-p" data-intake-convert="${a.id}">확인 완료 → 계정·공간 초안 만들기</button>`}</div><p class="msg"></p></form></div>`;
+    const ptn = q => `<div class="intake-card"><div><b>#${q.id} [${h(r.partner_kinds[q.kind] || q.kind)}] ${h(q.title)}</b> ${pill(Object.fromEntries(Object.entries(PS).map(([k, v]) => [k, [v, k === 'new' ? 'warn' : k === 'replied' ? 'ok' : '']])), q.status)} <span class="meta">${h(SRC[q.source] || q.source)}${q.agent ? ' · ' + h(q.agent) : ''} · ${h(q.created_at)}</span></div>
+      <dl><dt>보낸 곳</dt><dd>${h(q.org_name)} · ${h(q.contact_name)} · <a href="mailto:${h(q.email)}">${h(q.email)}</a>${q.phone ? ' · ' + h(q.phone) : ''}</dd><dt>내용</dt><dd style="white-space:pre-wrap">${h(q.message)}</dd>${q.budget || q.period ? `<dt>예산·기간</dt><dd>${h(q.budget || '-')} · ${h(q.period || '-')}</dd>` : ''}${q.url ? `<dt>참고</dt><dd><a href="${h(q.url)}" target="_blank" rel="noopener">${h(q.url)}</a></dd>` : ''}</dl>
+      <form class="form" data-intake-ptn="${q.id}"><div class="row"><label>상태<select name="status">${opt(PS, q.status)}</select></label><label>메모<input name="note" value="${h(q.admin_note || '')}" maxlength="500"></label></div><div class="actions"><button class="btn btn-o" type="submit">저장</button><a class="btn btn-o" href="mailto:${h(q.email)}?subject=${encodeURIComponent('[오늘의파티룸] ' + q.title)}">메일로 회신</a></div><p class="msg"></p></form></div>`;
+    shell(`<div class="c-title"><h1>입점 신청 · 제휴 제안 · AI 연결</h1><span class="sub">화면·AI 비서·API로 들어온 접수를 한곳에서</span></div>
+    <div class="kpis"><div class="kpi pt"><b>${num((ca.new || 0) + (ca.reviewing || 0))}</b><span>확인할 입점 신청</span></div><div class="kpi"><b>${num(ca.approved)}</b><span>계정 발급 완료</span></div><div class="kpi${cp.new ? ' pt' : ''}"><b>${num(cp.new)}</b><span>새 제휴 제안</span></div><div class="kpi"><b>${num(sum('mcp_call') + sum('api_call'))}</b><span>AI·API 호출(30일)</span></div></div>
+    <nav class="c-tabs">${[['open', '처리할 것'], ['all', '전체'], ['approved', '등록 완료'], ['rejected', '반려']].map(([k, l]) => `<a href="#intake?status=${k}" class="${k === st ? 'on' : ''}">${l}</a>`).join('')}</nav>
+    <div class="split"><div class="panel"><h2>입점 신청 <span class="mini">${r.applications.length}건</span></h2>${r.applications.map(app).join('') || '<p class="muted">해당하는 신청이 없어요.</p>'}</div>
+    <div class="panel"><h2>제휴·협찬 제안 <span class="mini">${r.partnerships.length}건</span></h2>${r.partnerships.map(ptn).join('') || '<p class="muted">해당하는 제안이 없어요.</p>'}</div></div>
+    <div class="panel"><h2>AI·에이전트 이용 현황 <span class="mini">최근 30일</span></h2>
+      <div class="split"><div><h3>많이 쓴 MCP 도구</h3><ul class="rank-list">${list('mcp_call')}</ul><h3>연결한 AI 클라이언트</h3><ul class="rank-list">${list('mcp_client')}</ul></div>
+      <div><h3>공개 API 호출</h3><ul class="rank-list">${list('api_call')}</ul><h3>발견 문서 조회</h3><ul class="rank-list">${list('discovery')}</ul><h3>호스트 AI 연결 키</h3><p>${num(r.keys.n)}개 · 호스트 ${num(r.keys.hosts)}명 · 누적 ${num(r.keys.calls || 0)}회</p></div></div>
+      <p class="hint">MCP 주소 <code>${h(r.site)}/mcp</code> · <a href="/for-ai" target="_blank">AI 연결 안내 화면</a> · <a href="/.well-known/agent-card.json" target="_blank">에이전트 카드</a> · <a href="/openapi.json" target="_blank">OpenAPI</a></p></div>`, 'intake');
+    const done = (f, m, ok = true) => { const el = $('.msg', f); el.innerHTML = m; el.className = 'msg' + (ok ? ' ok' : ''); };
+    $$('[data-intake-app]').forEach(f => f.addEventListener('submit', async e => { e.preventDefault(); try { const d = await api('/api/admin/x/applications/' + f.dataset.intakeApp, { method: 'PUT', body: { status: f.status.value, note: f.note.value } }); toast(d.message); intake(); } catch (err) { done(f, h(err.message), false); } }));
+    $$('[data-intake-ptn]').forEach(f => f.addEventListener('submit', async e => { e.preventDefault(); try { const d = await api('/api/admin/x/partnerships/' + f.dataset.intakePtn, { method: 'PUT', body: { status: f.status.value, note: f.note.value } }); toast(d.message); intake(); } catch (err) { done(f, h(err.message), false); } }));
+    const linkOut = (f, d) => done(f, `${h(d.message)}${d.start_url ? `<div class="code-box"><code>${h(d.start_url)}</code><button type="button" class="code-copy" data-cp="${h(d.start_url)}">복사</button></div>` : ''}`);
+    $$('[data-intake-convert]').forEach(b => b.addEventListener('click', async () => { const f = b.closest('form'); if (!confirm('호스트 계정과 공간 초안(비공개)을 만들까요?')) return; b.disabled = true; try { const d = await api('/api/admin/x/applications/' + b.dataset.intakeConvert, { method: 'PUT', body: { action: 'convert' } }); linkOut(f, d); b.remove(); } catch (err) { done(f, h(err.message), false); b.disabled = false; } }));
+    $$('[data-intake-relink]').forEach(b => b.addEventListener('click', async () => { const f = b.closest('form'); try { const d = await api('/api/admin/x/applications/' + b.dataset.intakeRelink, { method: 'PUT', body: { action: 'relink' } }); linkOut(f, d); } catch (err) { done(f, h(err.message), false); } }));
+  }
+  document.addEventListener('click', async e => { const c = e.target.closest('[data-cp]'); if (!c) return; try { await navigator.clipboard.writeText(c.dataset.cp); c.textContent = '복사했어요'; } catch { } });
 
   /* ---- 검수 ---- */
   async function review() {

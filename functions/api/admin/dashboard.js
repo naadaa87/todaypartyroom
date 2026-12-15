@@ -21,7 +21,9 @@ export const onRequestGet = api(async (context) => {
       (SELECT COUNT(*) FROM posts WHERE status = 'ok') AS posts, (SELECT COUNT(*) FROM booking_requests WHERE status = 'new') AS req_new,
       (SELECT COUNT(*) FROM booking_requests WHERE created_at >= datetime('now','-7 day')) AS req7,
       (SELECT COUNT(*) FROM inquiries WHERE status = 'ok' AND (answer IS NULL OR answer = '')) AS inq_open,
-      (SELECT COUNT(*) FROM flags WHERE status = 'open') AS flags_open`),
+      (SELECT COUNT(*) FROM flags WHERE status = 'open') AS flags_open,
+      (SELECT COUNT(*) FROM host_applications WHERE status IN ('new','reviewing')) AS apps_open,
+      (SELECT COUNT(*) FROM partnership_inquiries WHERE status = 'new') AS ptn_open`),
     all(db, `SELECT day, metric, n FROM kpi_daily WHERE day >= date(?, '-13 day') AND k = '' AND metric IN ('uv','pv')`, [today]),
   ]);
   return json({ ok: true, spaces, hosts, deals, claims, subs: subs.n, reports_open: reports.n, events: Object.fromEntries(events.map(e => [e.type, e.n])), pending: pending.n, recent, v2, visits: kp, today });

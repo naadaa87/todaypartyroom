@@ -209,4 +209,64 @@
       if (new URLSearchParams(location.search).get('start') === '1' && location.pathname === '/host') { const b = $('[data-host-link]'); if (b) b.click(); }
     }
   })();
+  /* ---------- 입점 신청·제휴 제안·신청 상태·복사 (AI 연결 화면) ---------- */
+  const esc2 = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  document.addEventListener('submit', async e => {
+    const f = e.target.closest('[data-api-form]');
+    if (f) {
+      e.preventDefault();
+      const msg = $('.msg', f); const btn = $('button[type=submit]', f);
+      const b = { source: 'web' };
+      for (const el of f.elements) {
+        if (!el.name || el.disabled) continue;
+        if (el.type === 'checkbox') {
+          if (el.name === 'consent') { b.consent = el.checked; continue; }
+          if (!Array.isArray(b[el.name])) b[el.name] = [];
+          if (el.checked) b[el.name].push(el.value);
+        } else if (el.hasAttribute('data-list')) b[el.name] = el.value.split(/\n|,/).map(x => x.trim()).filter(Boolean);
+        else if (el.value !== '') b[el.name] = el.value.trim();
+      }
+      btn.disabled = true; msg.textContent = '보내는 중이에요…'; msg.className = 'msg';
+      try {
+        const r = await api(f.dataset.apiForm, { method: 'POST', body: b });
+        const a = r.application || r.inquiry || {};
+        const box = document.createElement('div');
+        box.className = 'ai-done';
+        box.innerHTML = f.dataset.done === 'app'
+          ? `<h2>입점 신청이 접수됐어요</h2><p class="ai-no">신청 번호 <b>${esc2(a.id)}</b></p><p>${esc2(a.message || '')}</p><p class="mini">신청 번호와 휴대폰 뒤 4자리로 진행 상태를 확인할 수 있어요. 메일이 안 보이면 스팸함도 확인해 주세요.</p><a class="btn btn-o" href="/host">호스트 안내 보기</a>`
+          : `<h2>제안이 접수됐어요</h2><p class="ai-no">접수 번호 <b>${esc2(a.id)}</b> · ${esc2(a.kind_label || '')}</p><p>${esc2(a.message || '')}</p><a class="btn btn-o" href="/">첫 화면으로</a>`;
+        f.replaceWith(box); box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch (err) { msg.textContent = err.message; msg.className = 'msg err'; btn.disabled = false; }
+      return;
+    }
+    const sf = e.target.closest('[data-status-form]');
+    if (sf) {
+      e.preventDefault();
+      const msg = $('.msg', sf);
+      const id = sf.elements.id.value.replace(/\D/g, ''), last4 = sf.elements.last4.value.replace(/\D/g, '');
+      try {
+        const r = await api(`/api/v1/applications/${id}?last4=${last4}`);
+        const a = r.application;
+        msg.className = 'msg ok';
+        msg.innerHTML = `<b>${esc2(a.space_name)}</b> — ${esc2(a.status_label)}<br>${esc2(a.next)}${a.note ? `<br>안내: ${esc2(a.note)}` : ''}${a.space_url ? `<br><a href="${esc2(a.space_url)}">공개된 공간 보기</a>` : ''}`;
+      } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; }
+    }
+  });
+  document.addEventListener('click', async e => {
+    const c = e.target.closest('[data-copy]');
+    if (!c) return;
+    const v = c.dataset.copy;
+    try { await navigator.clipboard.writeText(v); } catch { const t = document.createElement('textarea'); t.value = v; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch { } t.remove(); }
+    const o = c.textContent; c.textContent = '복사했어요'; c.classList.add('on'); setTimeout(() => { c.textContent = o; c.classList.remove('on'); }, 1600);
+  });
+  /* WebMCP: 브라우저 안 AI 에이전트가 이 화면의 기능을 도구로 쓸 수 있게 알려 줍니다(지원 브라우저에서만) */
+  try {
+    const mc = (document.modelContext || navigator.modelContext);
+    if (mc && typeof mc.registerTool === 'function') {
+      const call = (url, init) => fetch(url, init).then(r => r.json());
+      mc.registerTool({ name: 'search_partyrooms', title: '파티룸 찾기', description: '오늘의파티룸에서 지역·인원·예산으로 파티룸을 찾습니다.', inputSchema: { type: 'object', properties: { region: { type: 'string' }, people: { type: 'integer' }, max_price: { type: 'integer' }, q: { type: 'string' } } }, annotations: { readOnlyHint: true }, execute: (a = {}) => call('/api/v1/spaces?' + new URLSearchParams(Object.entries(a).filter(([, v]) => v != null && v !== '')).toString()) });
+      mc.registerTool({ name: 'list_partyroom_deals', title: '오늘·내일 특가', description: '오늘 또는 내일 비어 있어 할인 중인 파티룸을 보여 줍니다.', inputSchema: { type: 'object', properties: { day: { type: 'string', enum: ['today', 'tomorrow', 'week'] }, region: { type: 'string' } } }, annotations: { readOnlyHint: true }, execute: (a = {}) => call('/api/v1/deals?' + new URLSearchParams(Object.entries(a).filter(([, v]) => v)).toString()) });
+      mc.registerTool({ name: 'get_platform_info', title: '플랫폼 안내', description: '수수료, 입점·제휴·예약 절차, AI 연결 주소를 알려 줍니다.', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true }, execute: () => call('/api/v1/platform') });
+    }
+  } catch { }
 })();

@@ -27,19 +27,21 @@
   function route() {
     const hash = location.hash.replace(/^#/, '') || 'home';
     const [name, id, tab] = hash.split('/');
+    if (name === 'start') return renderStart(id || '');
     if (!S.host && !['login', 'signup'].includes(name)) { location.hash = 'login'; return; }
     if (name === 'login') return renderAuth('login');
     if (name === 'signup') return renderAuth('signup');
     if (name === 'new') return renderNew();
     if (name === 'account') return renderAccount();
     if (name === 'inbox') return renderInbox(id || 'req');
+    if (name === 'ai') return renderAi();
     if (name === 'space' && id) return renderSpace(Number(id), tab || '');
     return renderHome();
   }
   window.addEventListener('hashchange', route);
 
   function shell(inner, title = '') {
-    app.innerHTML = `<header class="c-hdr"><div class="c-hdr-in"><a class="logo" href="#home"><span class="logo-t">오늘의파티룸</span><span class="logo-dot"></span></a><span class="pill pt">호스트센터</span><div class="who">${S.host ? `<a href="#inbox" class="inbox-link">응대함${S.inbox && S.inbox.total ? `<em>${S.inbox.total}</em>` : ''}</a><span>${h(S.host.name)}</span><a href="#account">계정</a><button type="button" data-act="logout">로그아웃</button>` : ''}<a href="/" target="_blank">사이트 보기</a></div></div></header><div class="c-wrap">${inner}</div>`;
+    app.innerHTML = `<header class="c-hdr"><div class="c-hdr-in"><a class="logo" href="#home"><span class="logo-t">오늘의파티룸</span><span class="logo-dot"></span></a><span class="pill pt">호스트센터</span><div class="who">${S.host ? `<a href="#inbox" class="inbox-link">응대함${S.inbox && S.inbox.total ? `<em>${S.inbox.total}</em>` : ''}</a><span>${h(S.host.name)}</span><a href="#ai">AI 연결</a><a href="#account">계정</a><button type="button" data-act="logout">로그아웃</button>` : ''}<a href="/" target="_blank">사이트 보기</a></div></div></header><div class="c-wrap">${inner}</div>`;
     document.title = (title ? title + ' — ' : '') + '호스트센터';
   }
 
@@ -82,6 +84,7 @@
     ${live ? '<div class="panel" data-board><h2>오늘·내일 한눈에 <span class="mini">칸을 누르면 비어 있음 → 예약됨 → 휴무 순으로 바뀌어요</span></h2><p class="muted">불러오는 중…</p></div>' : ''}
     ${sp.length ? `<div class="panel"><h2>공간 목록</h2><div class="sp-list">${sp.map(s => `<div class="sp-item" data-go="#space/${s.id}"><img src="${h((s.photo || '').replace('#keep', '') || '/assets/placeholder.svg')}" alt="" onerror="this.src='/assets/placeholder.svg'"><div class="t"><b>${h(s.name)}</b><span>${h(s.region_name || '지역 미설정')} · 2주 공실 ${s.vacant_n}칸 · 딜 ${s.deal_n} · 코드 ${s.claim_n}</span><span class="auto-line">${s.paused_until && s.paused_until >= today() ? `<em class="warn">${h(s.paused_until)}까지 일시정지</em>` : ''}<em class="${s.auto_enabled ? 'on' : ''}">자동 할인 ${s.auto_enabled ? '켜짐' : '꺼짐'}</em><em class="${s.open_cells ? 'on' : ''}">반복 공실 ${s.open_cells ? `주 ${s.open_cells}칸` : '없음'}</em><em class="${s.sched_n ? 'on' : ''}">반복 딜 ${s.sched_n || 0}개</em>${s.has_ical ? '<em class="on">캘린더 연동</em>' : ''}</span>${s.review_note && ['revision', 'rejected'].includes(s.status) ? `<span style="color:var(--hot)">검수 메모: ${h(s.review_note)}</span>` : ''}</div><div class="st">${pill(STATUS, s.status)}${s.subscription_until ? `<span>~${h(s.subscription_until)}</span>` : ''}</div></div>`).join('')}</div></div>`
       : `<div class="panel"><h2>첫 공간을 등록해 보세요</h2><p>사진 몇 장과 요금표만 있으면 10분이면 됩니다. 검수가 끝나면 바로 공개되고, 등록비와 수수료는 없습니다.</p><a class="btn btn-p btn-lg" href="#new">공간 등록 시작</a></div>`}
+    <div class="panel"><h2>AI 비서로 관리하기 <span class="mini">새 기능</span></h2><p class="muted">Claude·ChatGPT에 연결 주소를 한 번 넣어 두면 "내일 저녁 비었어, 20% 특가 열어 줘"처럼 말로 공실 표시, 특가 게시, 예약 신청 답변을 처리할 수 있어요.</p><div class="actions"><a class="btn btn-o" href="#ai">AI 연결 설정</a></div></div>
     <div class="panel"><h2>이렇게 쓰면 편해요</h2><ol class="howto"><li><b>매주 비는 시간을 한 번만 정하세요.</b> 공간 → 공실·할인 → 반복 공실. 그 칸은 전날·당일이 되면 자동 할인으로 노출돼요.</li><li><b>예약이 들어오면 '예약됨'만 누르세요.</b> 이 화면의 오늘·내일 표나 공간의 '오늘' 화면에서 한 번 누르면 할인이 바로 내려가요.</li><li><b>정기 특가는 반복 딜로 걸어 두세요.</b> "평일 오후 2시 타임딜"처럼 정해 두면 매주 그 시각에 열려요.</li><li><b>딜 코드는 '사용 처리'만.</b> 전화·카카오로 예약한 손님이 코드를 말하면 성과 → 딜 코드에서 눌러 주세요.</li><li><b>예약 신청과 문의는 응대함에서.</b> 위쪽 응대함에 손님 신청·문의·리뷰가 모여요. 빨리 답할수록 예약으로 이어져요.</li></ol></div>`, '내 공간');
     if (live) renderBoard();
   }
@@ -623,6 +626,36 @@
   }
 
   /* ---------- 계정 ---------- */
+  /* ---------- AI 연결 ---------- */
+  async function renderAi(created) {
+    const r = await api('/api/host/agent-keys');
+    const ex = (k) => `${r.mcp}/k/${k}`;
+    const tools = [['my_spaces', '내 공간·답할 건수'], ['host_inbox', '예약 신청·문의·리뷰 보기'], ['get_vacancies', '공실 현황'], ['list_my_deals', '내 특가'], ['get_stats', '성과 통계'], ['set_vacancy', '공실 표시(쓰기)'], ['create_deal', '특가 올리기(쓰기)'], ['reply_booking_request', '예약 신청 답하기(쓰기)'], ['answer_inquiry', '문의 답하기(쓰기)'], ['reply_review', '리뷰 답글(쓰기)']];
+    shell(`${adminBanner()}<div class="c-title"><h1>AI 연결</h1><span class="sub">Claude·ChatGPT 같은 AI 비서가 내 공간을 대신 관리해요</span></div>
+    ${created ? `<div class="panel pt"><h2>연결 주소가 만들어졌어요</h2><p><b>이 주소는 지금 한 번만 보여 드려요.</b> 복사해서 AI 비서의 커넥터(MCP 서버) 설정에 붙여 넣으세요. 잃어버리면 해지하고 새로 만들면 됩니다.</p>
+      <div class="code-box"><code>${h(created.url)}</code><button type="button" class="code-copy" data-copy-host="${h(created.url)}">주소 복사</button></div>
+      <p class="mini">권한: ${created.scope === 'write' ? '읽기+쓰기 (공실 표시, 특가 게시, 응대까지)' : '읽기 전용 (조회만)'} · 키 앞자리 ${h(created.prefix)}…</p></div>` : ''}
+    <div class="split"><div class="panel"><h2>새 연결 만들기</h2>
+      <form class="form" data-form="ai-key"><label>이름<input name="name" maxlength="40" placeholder="예: 내 Claude, 사무실 ChatGPT"></label>
+      <label>권한<select name="scope"><option value="write">읽기+쓰기 — 공실 표시, 특가 게시, 예약 신청·문의 답변</option><option value="read">읽기 전용 — 공간·응대함·통계 조회만</option></select></label>
+      <p class="mini">AI는 보내기·게시 전에 사장님께 확인을 받도록 안내되어 있어요. 키로는 비밀번호 변경, 공간 삭제, 정산 같은 일은 할 수 없어요.</p>
+      <p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">연결 주소 만들기</button></div></form></div>
+    <div class="panel"><h2>연결 방법</h2><ol class="howto"><li><b>Claude</b> — 설정의 커넥터에서 사용자 지정 커넥터를 추가하고 연결 주소를 붙여 넣어요.</li><li><b>ChatGPT</b> — 설정에서 개발자 모드를 켠 뒤 새 커넥터를 만들고 같은 주소를 넣어요.</li><li><b>그 밖의 AI 비서</b> — 원격 MCP 서버를 지원하면 같은 주소로 연결돼요.</li></ol><p class="mini"><a href="/for-ai" target="_blank">자세한 안내 ›</a></p></div></div>
+    <div class="panel"><h2>연결된 AI <span class="mini">${r.keys.length}개</span></h2>${r.keys.length ? `<div class="tbl-wrap"><table class="a-tbl"><thead><tr><th>이름</th><th>권한</th><th>키</th><th>사용</th><th>마지막 사용</th><th></th></tr></thead><tbody>${r.keys.map(k => `<tr><td>${h(k.name)}</td><td>${k.scope === 'write' ? '읽기+쓰기' : '읽기'}</td><td><code>${h(k.prefix)}…</code></td><td>${k.calls}회</td><td>${k.last_used_at ? h(k.last_used_at.slice(0, 16)) + (k.last_client ? ` · ${h(k.last_client)}` : '') : '-'}</td><td><button type="button" class="btn btn-o btn-sm" data-act="ai-revoke" data-id="${k.id}">해지</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">아직 연결된 AI 비서가 없어요.</p>'}</div>
+    <div class="panel"><h2>이렇게 말해 보세요</h2><ul class="howto"><li>"답 안 한 예약 신청 보여 줘. 토요일 건은 가능하다고 답해 줘."</li><li>"내일 저녁 타임 비었어. 비어 있음으로 표시하고 20% 전날 특가 열어 줘."</li><li>"이번 달 조회수랑 딜 코드 사용 몇 건인지 알려 줘."</li></ul>
+      <p class="mini">쓸 수 있는 도구: ${tools.map(([n, l]) => `<code>${n}</code> ${l}`).join(' · ')}</p></div>`, 'AI 연결');
+  }
+  /* ---------- 입점 신청 계정 시작 ---------- */
+  async function renderStart(token) {
+    let info;
+    try { info = await api('/api/host/start?token=' + encodeURIComponent(token)); }
+    catch (e) { shell(`<div class="auth-box"><h1>계정 시작</h1><p class="msg">${h(e.message)}</p><p class="switch"><a href="#login">로그인</a> · <a href="/host/apply">입점 신청</a></p></div>`, '계정 시작'); return; }
+    shell(`<div class="auth-box"><h1>환영해요, ${h(info.name)}</h1><p class="muted">입점 신청이 확인되어 ${info.space ? `「${h(info.space)}」 공간 초안을` : '호스트 계정을'} 만들어 두었어요. 비밀번호만 정하면 바로 시작할 수 있어요.</p>
+    <form class="form" data-form="start" data-token="${h(token)}"><label>로그인 이메일<input value="${h(info.email)}" disabled></label>
+    <label>비밀번호<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="8자 이상"></label>
+    <label class="inline"><input type="checkbox" name="agree" required> <span><a href="/terms" target="_blank">이용약관</a>과 <a href="/privacy" target="_blank">개인정보처리방침</a>에 동의합니다.</span></label>
+    <p class="msg"></p><button class="btn btn-p btn-lg" type="submit">비밀번호 정하고 시작하기</button></form></div>`, '계정 시작');
+  }
   async function renderAccount() {
     await loadMe(); const hst = S.host;
     shell(`<div class="c-title"><h1>계정</h1></div><div class="panel"><form class="form" data-form="account"><div class="row"><label>상호<input name="name" value="${h(hst.name)}" required></label><label>휴대폰<input name="phone" value="${h(hst.phone)}" required></label></div><div class="row"><label>사업자등록번호<input name="biz_no" value="${h(hst.biz_no || '')}"></label><label>대표자<input name="representative" value="${h(hst.representative || '')}"></label></div><h3>비밀번호 변경 (선택)</h3><div class="row"><label>현재 비밀번호<input name="password" type="password" autocomplete="current-password"></label><label>새 비밀번호<input name="new_password" type="password" autocomplete="new-password" placeholder="8자 이상"></label></div><p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">저장</button></div></form></div>`, '계정');
@@ -697,15 +730,19 @@
       else if (kind === 'ib-reply') { await api('/api/host/inbox', { method: 'POST', body: { kind: f.dataset.kind, id: Number(f.dataset.id), reply: o.reply } }); toast('등록했어요. 손님에게 알림을 보냈어요.'); renderInbox(f.dataset.kind === 'review' ? 'rev' : 'inq'); }
       else if (kind === 'ib-req') { const act = (e.submitter && e.submitter.dataset.do) || 'accept'; await api('/api/host/inbox', { method: 'POST', body: { kind: 'request', id: Number(f.dataset.id), action: act, reply: o.reply } }); toast({ accept: '예약 가능으로 안내했어요.', decline: '예약이 어렵다고 안내했어요.', done: '이용 완료로 처리했어요.', reopen: '다시 답변 대기로 돌렸어요.' }[act]); renderInbox('req'); }
       else if (kind === 'subrequest') { const r = await api(`/api/host/spaces/${sid}/subscription`, { method: 'POST', body: { action: 'request', memo: o.memo } }); msg.textContent = r.message; msg.classList.add('ok'); }
+      else if (kind === 'ai-key') { const r = await api('/api/host/agent-keys', { method: 'POST', body: o }); await renderAi(r); window.scrollTo(0, 0); return; }
+      else if (kind === 'start') { await api('/api/host/start', { method: 'POST', body: { token: f.dataset.token, password: o.password, agree: !!o.agree } }); await loadMe(); toast('계정이 준비됐어요. 공간 초안의 사진과 요금을 확인해 주세요.'); location.hash = 'home'; return; }
       else if (kind === 'account') { await api('/api/host/me', { method: 'PUT', body: o }); msg.textContent = '저장했어요.'; msg.classList.add('ok'); }
     } catch (err) { if (msg) { msg.textContent = err.message + (err.data?.issues ? ' ' + err.data.issues.join(' ') : ''); } else toast(err.message); }
     finally { if (btn) btn.disabled = false; }
   });
   document.addEventListener('click', async e => {
+    const cp = e.target.closest('[data-copy-host]'); if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copyHost); cp.textContent = '복사했어요'; } catch { toast('주소를 길게 눌러 직접 복사해 주세요.'); } return; }
     const go = e.target.closest('[data-go]'); if (go && !e.target.closest('a')) { location.hash = go.dataset.go.replace(/^#/, ''); return; }
     const a = e.target.closest('[data-act]'); const sid = S.space?.id;
     if (a) {
       try {
+        if (a.dataset.act === 'ai-revoke') { if (confirm('이 연결을 해지할까요? 해당 AI 비서는 더 이상 내 공간에 접근할 수 없어요.')) { await api('/api/host/agent-keys?id=' + a.dataset.id, { method: 'DELETE' }); toast('해지했어요.'); renderAi(); } return; }
         if (a.dataset.act === 'logout') { await api('/api/host/logout', { method: 'POST' }); S.host = null; location.hash = 'login'; }
         if (a.dataset.act === 'submit-review') { await api(`/api/host/spaces/${sid}/submit`, { method: 'POST' }); toast('검수를 요청했어요. 24시간 안에 결과를 알려드릴게요.'); renderSpace(sid, 'review'); }
         if (a.dataset.act === 'hide') { if (confirm('일시 비공개로 바꿀까요?')) { await api(`/api/host/spaces/${sid}`, { method: 'PUT', body: { visible: false } }); renderSpace(sid, 'review'); } }

@@ -2,6 +2,7 @@
 import { ensureSchema } from '../lib/migrate.js';
 import { maybeRunAutomation } from '../lib/automation.js';
 import { canonicalRedirect } from '../lib/seo.js';
+import { discovery, linkHeader } from '../lib/discovery.js';
 export async function onRequest(context) {
   const { env, request } = context;
   const url = new URL(request.url);
@@ -15,12 +16,15 @@ export async function onRequest(context) {
     await ensureSchema(env.DB);
     const moved = await canonicalRedirect(env, request);
     if (moved) return moved;
+    const found = await discovery(context);
+    if (found) return found;
     const res = await context.next();
     if (context.waitUntil && !url.pathname.startsWith('/assets/')) context.waitUntil(maybeRunAutomation(env));
     const h = new Headers(res.headers);
     h.set('x-content-type-options', 'nosniff');
     h.set('referrer-policy', 'strict-origin-when-cross-origin');
     if (!h.has('cache-control')) h.set('cache-control', 'private, max-age=0, must-revalidate');
+    if ((h.get('content-type') || '').includes('text/html') && !h.has('link')) h.set('link', linkHeader());
     return new Response(res.body, { status: res.status, headers: h });
   } catch (e) {
     console.error(e);
