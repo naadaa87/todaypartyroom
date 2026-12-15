@@ -142,14 +142,15 @@
   $$('[data-filter-bar]').forEach(bar => {
     const grid = bar.nextElementSibling && bar.nextElementSibling.classList.contains('grid') ? bar.nextElementSibling : null; if (!grid) return;
     const cards = $$('.deal-card', grid);
+    const box = c => (c.parentElement && c.parentElement.classList.contains('card-w')) ? c.parentElement : c;
     const apply = () => {
       const cap = Number($('[data-f=cap]', bar)?.value || 0), type = $('[data-f=type]', bar)?.value || '', sort = $('[data-f=sort]', bar)?.value || '';
       let shown = cards.filter(c => (!cap || Number(c.dataset.cap) >= cap) && (!type || c.dataset.type === type));
-      cards.forEach(c => c.style.display = shown.includes(c) ? '' : 'none');
+      cards.forEach(c => box(c).style.display = shown.includes(c) ? '' : 'none');
       if (sort === 'rate') shown.sort((a, b) => Number(b.dataset.rate) - Number(a.dataset.rate));
       else if (sort === 'price') shown.sort((a, b) => Number(a.dataset.price) - Number(b.dataset.price));
       else shown.sort((a, b) => a.dataset.ends.localeCompare(b.dataset.ends));
-      shown.forEach(c => grid.appendChild(c));
+      shown.forEach(c => grid.appendChild(box(c)));
       let empty = grid.querySelector('.filter-empty');
       if (!shown.length) { if (!empty) { empty = document.createElement('div'); empty.className = 'empty filter-empty'; empty.innerHTML = '<p>조건에 맞는 특가가 없어요. 필터를 줄여 보세요.</p>'; grid.appendChild(empty); } } else if (empty) empty.remove();
     };

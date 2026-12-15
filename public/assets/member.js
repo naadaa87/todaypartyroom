@@ -159,6 +159,45 @@
   const prf = $('[data-profile-form]');
   if (prf) prf.addEventListener('submit', async (e) => { e.preventDefault(); const msg = $('.msg', prf); msg.textContent = ''; try { await api('/api/m/profile', { method: 'POST', body: fd(prf) }); toast('저장했어요.'); setTimeout(() => location.reload(), 600); } catch (err) { msg.textContent = err.message; } });
 
+  /* ---- 가로 카드 줄 ---- */
+  $$('[data-rail]').forEach(r => {
+    const tr = $('.rail-track', r), pv = $('.rail-btn.prev', r), nx = $('.rail-btn.next', r);
+    const upd = () => { const max = tr.scrollWidth - tr.clientWidth - 2; pv.hidden = tr.scrollLeft <= 2; nx.hidden = tr.scrollLeft >= max; };
+    const step = () => Math.max(240, tr.clientWidth * 0.9);
+    pv.addEventListener('click', () => tr.scrollBy({ left: -step(), behavior: 'smooth' }));
+    nx.addEventListener('click', () => tr.scrollBy({ left: step(), behavior: 'smooth' }));
+    tr.addEventListener('scroll', upd, { passive: true }); window.addEventListener('resize', upd); upd();
+  });
+
+  /* ---- 첫 화면 배너 ---- */
+  const hero = $('[data-hero]');
+  if (hero) {
+    const tr = $('.hero-track', hero), n = tr.children.length, bar = $('.hero-bar span', hero), cnt = $('.hero-n b', hero);
+    let i = 0, timer = null;
+    const go = (k) => { i = (k + n) % n; tr.scrollTo({ left: tr.clientWidth * i, behavior: 'smooth' }); };
+    const paint = () => { const k = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)); i = k; if (bar) bar.style.transform = `translateX(${k * 100}%)`; if (cnt) cnt.textContent = String(k + 1).padStart(2, '0'); };
+    tr.addEventListener('scroll', paint, { passive: true });
+    const prev = $('.hero-arr.prev', hero), next = $('.hero-arr.next', hero);
+    if (prev) prev.addEventListener('click', () => { go(i - 1); restart(); });
+    if (next) next.addEventListener('click', () => { go(i + 1); restart(); });
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function restart() { clearInterval(timer); if (n > 1 && !reduce) timer = setInterval(() => { if (!document.hidden) go(i + 1); }, 5000); }
+    hero.addEventListener('mouseenter', () => clearInterval(timer)); hero.addEventListener('mouseleave', restart);
+    restart();
+  }
+
+  /* ---- 타임세일 남은 시간 (한국 시간 기준) ---- */
+  const ts = $('[data-tsale]');
+  if (ts) {
+    const end = new Date(ts.dataset.tsale + ':00Z').getTime();
+    const p2 = n => String(n).padStart(2, '0');
+    const t = () => { const d = Math.floor((end - (Date.now() + 9 * 3600e3)) / 1000); if (d <= 0) { ts.textContent = '마감'; return; } ts.textContent = `${p2(Math.floor(d / 3600))}:${p2(Math.floor(d / 60) % 60)}:${p2(d % 60)}`; };
+    t(); setInterval(t, 1000);
+  }
+
+  /* ---- 공간 사진 모두 보기 ---- */
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-gal-all]'); if (b) { const g = b.closest('.gallery'); g.classList.toggle('all'); b.textContent = g.classList.contains('all') ? '사진 접기' : b.textContent.replace('접기', ''); if (!g.classList.contains('all')) b.textContent = `사진 ${$$('.gal-track img', g).length}장 모두 보기`; } });
+
   /* ---- 시작 ---- */
   paintCmp();
   (async () => {

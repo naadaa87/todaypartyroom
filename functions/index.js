@@ -1,10 +1,10 @@
 // 홈
 import { pageCtx, areaCounts, countInRegion, liveSpaces } from '../lib/page.js';
 import { loadDeals, tick } from '../lib/deals.js';
-import { layout, dealCard, cardGrid, emptyState, sectionTitle, themeChips, hostCta, regionsChips, orgJsonLd, websiteJsonLd, spaceCard } from '../lib/html.js';
+import { layout, dealCard, sectionTitle, themeChips, hostCta, regionsChips, orgJsonLd, websiteJsonLd, spaceCard, rail, rowHead, photosOf, PLACEHOLDER } from '../lib/html.js';
 import { descendantAreaIds, regionUrl, all } from '../lib/db.js';
-import { html, esc, todayStr, addDays } from '../lib/util.js';
-import { listPosts, hotPosts, postRow } from '../lib/community.js';
+import { html, esc, todayStr, addDays, won, parseJSON, dateLabel } from '../lib/util.js';
+import { listPosts, hotPosts, postRow, timeAgo } from '../lib/community.js';
 import { ranking, levelOf } from '../lib/members.js';
 import { CAPACITIES } from './spaces.js';
 
@@ -31,102 +31,117 @@ export async function onRequestGet(context) {
     all(p.db, `SELECT (SELECT COUNT(*) FROM users WHERE status = 'active') AS users, (SELECT COUNT(*) FROM posts WHERE status = 'ok') AS posts`).then(r => r[0] || {}),
   ]);
   const medal = (i) => ['🥇', '🥈', '🥉'][i] || `<b>${i + 1}</b>`;
+  const realPhoto = (sp) => { const ph = String(photosOf(sp)[0]).replace('#keep', ''); return ph === PLACEHOLDER ? '' : ph; };
+
+  // 첫 화면 배너: 사진이 있는 공간으로 최대 5장
+  const todayBySpace = new Map(); for (const c of today) if (!todayBySpace.has(c.space.id)) todayBySpace.set(c.space.id, c);
+  const withPhoto = recent.filter(realPhoto).slice(0, 5);
+  const slides = withPhoto.map((sp, i) => {
+    const c = todayBySpace.get(sp.id);
+    if (i === 0) return { href: '/spaces', img: realPhoto(sp), alt: `${sp.name} 파티룸`, h: '누구나 올리고,<br>누구나 찾는 파티룸', p: '등록비·수수료 0원, 오늘 특가까지 한곳에서', main: true };
+    return { href: `/space/${sp.slug}`, img: realPhoto(sp), alt: `${sp.name} 파티룸`, h: esc(sp.name), p: `${esc(sp.region_name || '')} · ${sp.capacity_std}~${sp.capacity_max}명 · ${c ? `오늘 특가 ${c.maxRate}%` : (sp.min_price ? `${won(sp.min_price)}부터` : '요금 문의')}` };
+  });
+  if (!slides.length) slides.push({ href: '/spaces', img: '', alt: '', h: '누구나 올리고,<br>누구나 찾는 파티룸', p: '등록비·수수료 0원, 오늘 특가까지 한곳에서', main: true });
+  const pad = (n) => String(n).padStart(2, '0');
+  const hero = `<section class="sf-hero-sec"><div class="wrap"><div class="sf-hero" data-hero>
+  <div class="hero-track">${slides.map((sl, i) => `<a class="hero-slide" href="${sl.href}">${sl.img ? `<img src="${esc(sl.img)}" alt="${esc(sl.alt)}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} width="1200" height="520">` : ''}<div class="hero-cap">${sl.main ? `<h1>${sl.h}</h1>` : `<p class="hero-h">${sl.h}</p>`}<p>${sl.p}</p></div></a>`).join('')}</div>
+  ${slides.length > 1 ? `<button type="button" class="hero-arr prev" aria-label="이전 배너"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button type="button" class="hero-arr next" aria-label="다음 배너"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+  <div class="hero-bar"><span style="width:${(100 / slides.length).toFixed(2)}%"></span></div><span class="hero-n"><b>01</b> / ${pad(slides.length)}</span>` : ''}
+</div></div></section>`;
+
+  // 타임세일 띠
+  const live = today.filter(c => !c.scheduled).sort((a, b) => a.endsAt.localeCompare(b.endsAt));
+  const tsale = live.length
+    ? `<a class="tsale" href="${region ? scopeUrl : '/deals/today'}"><span class="ts-k">TIME SALE</span><span class="ts-t">가장 빨리 끝나는 오늘 특가까지</span><b class="ts-c" data-tsale="${esc(live[0].endsAt)}">--:--:--</b><span class="ts-s">지금 ${today.length}건이 열려 있어요</span><span class="ts-go">전체 보기 ›</span></a>`
+    : tomorrow.length
+      ? `<a class="tsale" href="/deals/tomorrow"><span class="ts-k">TIME SALE</span><span class="ts-t">오늘 특가는 모두 마감됐어요</span><span class="ts-s">내일 특가 ${tomorrow.length}건이 열려 있어요</span><span class="ts-go">내일 특가 보기 ›</span></a>`
+      : `<div class="tsale"><span class="ts-k">TIME SALE</span><span class="ts-t">지금 열린 특가가 없어요</span><span class="ts-s">빈방 알림을 걸어 두면 특가가 열릴 때 알려 드려요</span><button type="button" class="ts-go link" data-open-subscribe>알림 받기 ›</button></div>`;
+
+  // 테마별 줄 (공간이 2곳 이상인 테마 최대 2개)
+  const themeRows = [];
+  for (const t of themes.slice(0, 8)) {
+    if (themeRows.length >= 2) break;
+    const list = await liveSpaces(p.db, { areaIds, themeId: t.id, limit: 10 });
+    if (list.length >= 2) themeRows.push({ t, list });
+  }
+
+  const DAY = ['일', '월', '화', '수', '목', '금', '토'];
+  const wantedCard = (r) => {
+    const m = parseJSON(r.meta_json, {});
+    const closed = !m.open || (m.date && m.date < todayStr());
+    const d = m.date ? `${m.date.slice(5, 7)}.${m.date.slice(8, 10)} (${DAY[new Date(m.date + 'T00:00:00Z').getUTCDay()]})` : '날짜 협의';
+    return `<a class="want-card" href="/community/post/${r.id}"><span class="wc-top"><span class="wc-st${closed ? ' done' : ''}">${closed ? '마감' : '구하는 중'}</span><span>${esc(timeAgo(r.created_at))}</span></span>
+    <b class="wc-date">${d}${m.purpose ? ` <small>${esc(m.purpose)}</small>` : ''}</b><span class="wc-title">${esc(r.title)}</span>
+    <span class="wc-meta">${esc(m.area || '지역 협의')} · ${m.people ? `${m.people}명` : '인원 협의'}${m.budget ? ` · 예산 ${won(m.budget)}` : ''}</span>
+    <span class="wc-f">댓글 ${r.comments_n || 0} · 조회 ${r.views || 0}</span></a>`;
+  };
+  const CAT = { guide: 'GUIDE', tip: 'TIP', host: 'FOR HOST', report: 'REPORT' };
+  const journalCard = (a) => `<a class="jr-card" href="/magazine/${esc(a.slug)}"><div class="jr-cover"><span class="eyebrow">${CAT[a.category] || 'GUIDE'}</span><b>${esc(a.title)}</b></div><p>${esc(a.summary)}</p></a>`;
 
   const body = `
-<section class="hero"><div class="wrap">
-  <p class="hero-k">무료 오픈 플랫폼 · 등록비·수수료 0원</p>
-  <h1>누구나 올리고, 누구나 찾는<br><em>파티룸</em>의 모든 것</h1>
-  <p class="hero-p">호스트가 직접 올린 공간과 오늘·내일 특가를 한곳에서 비교하세요. 가입도, 등록도, 예약 신청도 모두 무료예요.</p>
-  <form class="hero-search" action="/spaces" method="get" role="search">
-    <input type="search" name="q" placeholder="지역, 공간 이름, 모임 종류로 찾기" aria-label="파티룸 검색" maxlength="40">
-    <select name="people" aria-label="인원"><option value="">인원</option>${CAPACITIES.map(n => `<option value="${n}">${n}명</option>`).join('')}</select>
-    <button class="btn btn-p" type="submit">찾기</button>
-  </form>
-  <div class="hero-ctl">
-    <button type="button" class="btn btn-o" data-open-region>📍 ${esc(scopeName)} <small>변경</small></button>
-    <a class="btn btn-o" href="${scopeUrl}">오늘 특가</a>
-    <a class="btn btn-o" href="/deals/tomorrow">내일 특가</a>
-    <a class="btn btn-o" href="/community/wanted">파티룸 구해요</a>
-  </div>
-  ${totalLive ? `<p class="hero-live">${esc(scopeName)} 파티룸 <b>${totalLive}곳</b> · 오늘 특가 <b>${today.length}건</b> · 내일 특가 <b>${tomorrow.length}건</b></p>` : `<p class="hero-live">${esc(scopeName)} 파티룸을 차례로 등록하고 있어요. 호스트라면 지금 무료로 올려 보세요.</p>`}
+${hero}
+<section class="sec sec-tight"><div class="wrap">${tsale}
+  <div class="chips sf-chips">${themes.slice(0, 8).map(t => `<a class="chip" href="/theme/${esc(t.slug)}">${esc(t.name)}</a>`).join('')}<a class="chip" href="/capacity/6">4~6인 소규모</a><a class="chip" href="/capacity/15">15인 이상</a><a class="chip" href="/tools">1인 비용 계산기</a></div>
 </div></section>
 
-<section class="sec"><div class="wrap">
-  <div class="quick">
-    <a href="/deals/today"><i>⚡</i><b>오늘 특가</b><span>오늘 비는 곳 할인</span></a>
-    <a href="/deals/tomorrow"><i>🌙</i><b>내일 특가</b><span>전날 예약 할인</span></a>
-    <a href="/spaces"><i>🔎</i><b>조건 검색</b><span>인원·예산·시설</span></a>
-    <a href="/community/wanted"><i>🙋</i><b>구해요</b><span>호스트가 제안</span></a>
-    <a href="/tools"><i>🧮</i><b>파티 도구</b><span>1인 비용·체크리스트</span></a>
-    <a href="/ranking"><i>🏆</i><b>랭킹</b><span>등급·뱃지</span></a>
-  </div>
-</div></section>
-
-<section class="sec"><div class="wrap">
-  ${sectionTitle(`오늘 특가 <small>${esc(scopeName)}</small>`, '전체 보기', region ? `${scopeUrl}` : '/deals/today')}
-  ${cardGrid(today.map(c => dealCard(c, { regions })), emptyState(tomorrow.length ? `오늘은 비는 곳이 없어요. 내일 특가 ${tomorrow.length}건이 열려 있어요.` : '오늘은 열린 특가가 없어요. 빈방 알림을 걸어 두면 특가가 열릴 때 알려 드려요.', tomorrow.length ? '내일 특가 보기' : '', tomorrow.length ? (region ? `${scopeUrl}?d=tomorrow` : '/deals/tomorrow') : ''))}
-</div></section>
-
-${tomorrow.length ? `<section class="sec"><div class="wrap">
-  ${sectionTitle('내일 특가', '전체 보기', region ? `${scopeUrl}?d=tomorrow` : '/deals/tomorrow')}
-  ${cardGrid(tomorrow.map(c => dealCard(c, { regions })))}
+${today.length ? `<section class="sec sf-row"><div class="wrap">
+  ${rowHead(`오늘 비는 파티룸, 지금 할인 중이에요`, `쓰지 않으면 비어 있을 시간을 호스트가 직접 내렸어요.${region ? ` <span class="row-scope">${esc(scopeName)}</span>` : ''}`, region ? scopeUrl : '/deals/today')}
+  ${rail(today.map(c => dealCard(c, { regions })))}
 </div></section>` : ''}
 
-${special.length ? `<section class="sec"><div class="wrap">
-  ${sectionTitle('타임딜 · 핫딜 · 반짝딜', '전체 보기', '/deals/hot')}
-  ${cardGrid(special.map(c => dealCard(c, { regions })))}
+${tomorrow.length ? `<section class="sec sf-row"><div class="wrap">
+  ${rowHead('내일 모임, 하루 먼저 잡으면 가벼워져요', '전날 예약 할인이 붙은 공간만 모았어요.', region ? `${scopeUrl}?d=tomorrow` : '/deals/tomorrow')}
+  ${rail(tomorrow.map(c => dealCard(c, { regions })))}
 </div></section>` : ''}
 
-<section class="sec" data-recent hidden><div class="wrap">
-  ${sectionTitle('최근 본 파티룸')}
+${special.length ? `<section class="sec sf-row"><div class="wrap">
+  ${rowHead('정해진 시간에만 열리는 특가', '타임딜·핫딜·반짝딜은 시간과 수량이 정해져 있어요.', '/deals/hot')}
+  ${rail(special.map(c => dealCard(c, { regions })))}
+</div></section>` : ''}
+
+${recent.length ? `<section class="sec sf-row"><div class="wrap">
+  ${rowHead(`${esc(scopeName)}에서 고르는 파티룸`, '호스트가 직접 올리고 운영팀이 확인한 공간이에요.', '/spaces')}
+  ${rail(recent.map(s => spaceCard(s, s.min_price)))}
+</div></section>` : ''}
+
+${themeRows.map(({ t, list }) => `<section class="sec sf-row"><div class="wrap">
+  ${rowHead(`${esc(t.name)}, 이런 곳은 어때요`, `${esc(t.name)}에 맞춰 고른 공간이에요.`, `/theme/${esc(t.slug)}`)}
+  ${rail(list.map(s => spaceCard(s, s.min_price, t.name)))}
+</div></section>`).join('')}
+
+<section class="sec sf-row" data-recent hidden><div class="wrap">
+  ${rowHead('최근 본 파티룸')}
   <div class="chips" data-recent-list></div>
 </div></section>
 
-${recent.length ? `<section class="sec"><div class="wrap">
-  ${sectionTitle(`${esc(scopeName)} 파티룸`, '전체 보기', '/spaces')}
-  ${cardGrid(recent.map(s => spaceCard(s, s.min_price)))}
-</div></section>` : ''}
-
-<section class="sec"><div class="wrap">
-  ${sectionTitle('인원으로 찾기')}
-  <div class="chips">${CAPACITIES.map(n => `<a class="chip" href="/capacity/${n}">${n}인 파티룸</a>`).join('')}</div>
-  ${sectionTitle('모임 종류로 찾기')}
-  ${themeChips(themes)}
-  ${sectionTitle('지역으로 찾기')}
-  ${regionsChips(regions, counts, 14)}
+<section class="sec sf-row"><div class="wrap">
+  <div class="row-h"><div><h2>파티룸 구해요, 호스트가 먼저 제안해요</h2><p>날짜·인원·예산만 올리면 조건이 맞는 공간에서 답이 와요.</p></div><a class="btn btn-o" href="/community/write?board=wanted" data-need-login>구해요 글 올리기</a></div>
+  ${wanted.length ? `<div class="want-grid">${wanted.slice(0, 3).map(wantedCard).join('')}</div>` : `<div class="empty sm"><p>아직 올라온 글이 없어요. 날짜와 인원만 적어 두면 호스트가 먼저 제안해요.</p></div>`}
 </div></section>
 
-<section class="sec sec-tint"><div class="wrap">
-  <div class="home-cm">
+${articles.length ? `<section class="sec sf-row"><div class="wrap">
+  ${rowHead('파티 준비, 이것만 알면 돼요', '고르는 법부터 가격, 준비물까지 정리했어요.', '/magazine')}
+  ${rail(articles.map(journalCard))}
+</div></section>` : ''}
+
+<section class="sec sf-row"><div class="wrap">
+  <div class="home-cm2">
     <div>
-      ${sectionTitle('파티룸 구해요', '글 올리기', '/community/write?board=wanted')}
-      ${wanted.length ? `<div class="plist">${wanted.map(postRow).join('')}</div>` : `<div class="empty sm"><p>날짜·인원·예산만 올려 두면 조건이 맞는 호스트가 먼저 제안해요.</p><a class="btn btn-p" href="/community/write?board=wanted" data-need-login>구해요 글 올리기</a></div>`}
-    </div>
-    <div>
-      ${sectionTitle('커뮤니티 인기 글', '커뮤니티', '/community')}
+      ${rowHead('커뮤니티에서 지금', '이용 후기와 파티 꿀팁이 올라오는 곳이에요.', '/community')}
       ${hot.length ? `<div class="plist">${hot.map(postRow).join('')}</div>` : `<div class="empty sm"><p>이용 후기와 파티 꿀팁을 가장 먼저 남겨 보세요. 글을 쓰면 점수가 쌓여요.</p><a class="btn btn-o" href="/community">커뮤니티 둘러보기</a></div>`}
     </div>
     <div>
-      ${sectionTitle('이번 주 랭킹', '전체 랭킹', '/ranking')}
+      ${rowHead('이번 주 랭킹', '출석·글·리뷰로 점수가 쌓여요.', '/ranking')}
       ${rank.length ? `<ol class="rank mini">${rank.map((r, i) => { const lv = levelOf(r.exp); return `<li class="${i < 3 ? 'top' : ''}"><span class="rk-n">${medal(i)}</span><span class="rk-a">${esc(r.avatar || '🎉')}</span><span class="rk-u"><b>${esc(r.nickname)}</b><small>${lv.icon} Lv.${lv.lv} ${esc(lv.name)}</small></span><span class="rk-s">${Number(r.score).toLocaleString('ko-KR')}점</span></li>`; }).join('')}</ol>` : `<div class="empty sm"><p>출석만 해도 점수가 쌓여요. 이번 주 첫 순위에 이름을 올려 보세요.</p><a class="btn btn-o" href="/signup">무료 가입하고 100점 받기</a></div>`}
     </div>
   </div>
 </div></section>
 
-<section class="sec"><div class="wrap">
-  ${sectionTitle('이렇게 이용해요')}
-  <div class="steps3">
-    <div><b>1. 찾기</b><p>지역·인원·예산으로 공간을 고르고, 오늘·내일 특가로 값을 비교해요.</p></div>
-    <div><b>2. 물어보기</b><p>공간 화면에서 문의를 남기거나 예약 신청을 보내면 호스트가 직접 답해요.</p></div>
-    <div><b>3. 예약하기</b><p>결제는 호스트가 안내하는 채널에서 해요. 플랫폼 수수료는 붙지 않아요.</p></div>
-    <div><b>4. 남기기</b><p>다녀온 뒤 리뷰를 남기면 점수와 뱃지가 쌓이고 다음 사람에게 도움이 돼요.</p></div>
-  </div>
+<section class="sec sf-row"><div class="wrap">
+  ${rowHead('어디서, 몇 명이 모이나요?', '지역과 인원으로 바로 찾아보세요.')}
+  <div class="chips">${regionsChips(regions, counts, 14).replace(/^<div class="chips">|<\/div>$/g, '')}</div>
+  <div class="chips" style="margin-top:10px">${CAPACITIES.map(n => `<a class="chip" href="/capacity/${n}">${n}인 파티룸</a>`).join('')}</div>
 </div></section>
-
-${articles.length ? `<section class="sec"><div class="wrap">
-  ${sectionTitle('파티룸 가이드', '더 보기', '/magazine')}
-  <div class="art-list">${articles.map(a => `<a class="art" href="/magazine/${esc(a.slug)}"><b>${esc(a.title)}</b><span>${esc(a.summary)}</span></a>`).join('')}</div>
-</div></section>` : ''}
 
 ${hostCta(settings)}`;
 
