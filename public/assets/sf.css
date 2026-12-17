@@ -472,3 +472,12 @@ a.tsale:hover{border-color:#181818}
 /* 호스트 띠 사진 */
 .hb-img{flex:1 1 100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#e9e9e9}
 @media(min-width:1024px){.hb-img{flex:0 0 240px;aspect-ratio:4/5}}
+
+/* 참여 신청(파티팀 모집·모임) */
+.jbox{display:grid;gap:12px}
+.jlist{display:flex;flex-wrap:wrap;gap:6px}
+.jlist .uchip em{font-style:normal;color:var(--gray);font-size:12px;margin-left:4px}
+.jact{display:flex;gap:8px;flex-wrap:wrap}
+.jact[hidden]{display:none}
+.jact input{flex:1 1 180px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px}
+.jact input[hidden]{display:none}

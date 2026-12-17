@@ -40,6 +40,8 @@
     if (slot && me) { slot.href = '/me'; slot.className = 'btn-me'; slot.innerHTML = `<i>${me.avatar || '🎉'}</i><span>${me.nickname}</span>${me.unread ? '<em aria-label="새 알림"></em>' : ''}`; }
     if (me) {
       $$('[data-owner]').forEach(el => { if (String(el.dataset.owner) === String(me.id)) $$('.own', el).forEach(o => { o.hidden = false; }); });
+      const jbox = $('[data-join-box]'), jpa = $('.post-a[data-post]');
+      if (jbox && jpa) { if (String(jpa.dataset.owner) === String(me.id)) $('.jact', jbox).hidden = true; else if (jbox.dataset.joiners.split(',').includes(String(me.id))) { $('[data-join]', jbox).textContent = '참여 취소'; const jn = $('[data-join-note]', jbox); if (jn) jn.hidden = true; } }
       const rf = $('[data-req-form]'); if (rf && me.phone && !rf.phone.value) rf.phone.value = me.phone;
     }
   }
@@ -113,8 +115,9 @@
   const pf = $('[data-post-form]');
   if (pf) {
     if (!loggedIn) goLogin();
-    const sel = pf.board, wanted = $('[data-wanted]', pf);
-    if (sel && wanted) sel.addEventListener('change', () => { wanted.hidden = sel.value !== 'wanted'; });
+    const sel = pf.board, metas = [...pf.querySelectorAll('[data-meta]')];
+    const showMeta = () => metas.forEach(m => { const on = !pf.dataset.id && m.dataset.meta === sel.value; m.hidden = !on; m.querySelectorAll('input').forEach(i => { i.disabled = !on; }); });
+    if (sel) { sel.addEventListener('change', showMeta); showMeta(); }
     pf.addEventListener('submit', async (e) => {
       e.preventDefault(); const msg = $('.msg', pf); msg.textContent = ''; const btn = $('button[type=submit]', pf); btn.disabled = true;
       const b = fd(pf); const id = pf.dataset.id;
@@ -123,6 +126,8 @@
     });
   }
   const pa = $('.post-a[data-post]');
+  const jbtn = $('[data-join]');
+  if (jbtn && pa) jbtn.addEventListener('click', async () => { if (!loggedIn) return goLogin(); try { const note = $('[data-join-note]'); const r = await api(`/api/m/posts/${pa.dataset.post}/join`, { method: 'POST', body: { note: note ? note.value : '' } }); toast(r.joined ? '참여를 신청했어요. 글쓴이에게 알림이 갔어요.' : '참여 신청을 취소했어요.'); setTimeout(() => location.reload(), 800); } catch (err) { toast(err.message); } });
   if (pa) {
     const pid = pa.dataset.post;
     pa.addEventListener('click', async (e) => {

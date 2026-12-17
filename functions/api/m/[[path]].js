@@ -131,6 +131,16 @@ const routes = {
       meta = { date, people: Math.max(0, Math.min(200, toInt(b.people))), budget: Math.max(0, toInt(b.budget)), area: cleanText(b.area, 30), purpose: cleanText(b.purpose, 20), open: 1 };
       if (!meta.date || !meta.people || !meta.area) throw new HttpError('날짜, 인원, 희망 지역을 적어 주세요.');
     }
+    if (board === 'crew') {
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : '';
+      meta = { date, need: Math.max(0, Math.min(50, toInt(b.need))), fee: Math.max(0, toInt(b.fee)), area: cleanText(b.area, 30), purpose: cleanText(b.purpose, 20), open: 1 };
+      if (!meta.date || !meta.need || !meta.area) throw new HttpError('날짜, 모집 인원, 지역을 적어 주세요.');
+      if (meta.date < todayStr()) throw new HttpError('지난 날짜로는 모집할 수 없어요.');
+    }
+    if (board === 'meetup') {
+      meta = { topic: cleanText(b.topic, 20), area: cleanText(b.area, 30), when: cleanText(b.when, 30), need: Math.max(0, Math.min(100, toInt(b.need))), open: 1 };
+      if (!meta.topic || !meta.area || !meta.when) throw new HttpError('모임 주제, 지역, 모이는 때를 적어 주세요.');
+    }
     const spaceId = b.space_id ? toInt(b.space_id) : null;
     const id = await insertId(db, 'INSERT INTO posts (board, user_id, title, body, meta_json, space_id) VALUES (?,?,?,?,?,?)', [board, u.id, title, body, JSON.stringify(meta), spaceId]);
     const pts = await award(db, u.id, board === 'wanted' ? 'wanted' : 'post', `post:${id}`);
@@ -142,7 +152,7 @@ const routes = {
     const u = await requireUser(ctx); const db = ctx.env.DB;
     const p = await activePost(db, id);
     if (p.user_id !== u.id) throw new HttpError('내가 쓴 글만 고칠 수 있습니다.', 403);
-    if (b.close !== undefined && p.board === 'wanted') {
+    if (b.close !== undefined && ['wanted', 'crew', 'meetup'].includes(p.board)) {
       const meta = JSON.parse(p.meta_json || '{}'); meta.open = b.close ? 0 : 1;
       await run(db, 'UPDATE posts SET meta_json = ? WHERE id = ?', [JSON.stringify(meta), p.id]);
       return J({ ok: true });
@@ -151,6 +161,20 @@ const routes = {
     if (title.length < 2 || body.length < 5) throw new HttpError('제목과 내용을 확인해 주세요.');
     await run(db, `UPDATE posts SET title = ?, body = ?, updated_at = datetime('now') WHERE id = ?`, [title, body, p.id]);
     return J({ ok: true, url: `/community/post/${p.id}` });
+  },
+  'POST posts/:id/join': async (ctx, b, id) => {
+    const u = await requireUser(ctx); const db = ctx.env.DB;
+    const p = await activePost(db, id);
+    if (p.board !== 'crew' && p.board !== 'meetup') throw new HttpError('참여 신청을 받는 글이 아니에요.');
+    if (p.user_id === u.id) throw new HttpError('내가 올린 글이에요.');
+    const had = await one(db, 'SELECT 1 AS x FROM post_joins WHERE post_id = ? AND user_id = ?', [p.id, u.id]);
+    if (had) { await run(db, 'DELETE FROM post_joins WHERE post_id = ? AND user_id = ?', [p.id, u.id]); return J({ ok: true, joined: false }); }
+    const meta = JSON.parse(p.meta_json || '{}');
+    const n = await one(db, 'SELECT COUNT(*) AS n FROM post_joins WHERE post_id = ?', [p.id]);
+    if (!meta.open || (meta.need && n.n >= meta.need) || (p.board === 'crew' && meta.date && meta.date < todayStr())) throw new HttpError('모집이 끝난 글이에요.');
+    await run(db, 'INSERT OR IGNORE INTO post_joins (post_id, user_id, note) VALUES (?,?,?)', [p.id, u.id, maskPhones(cleanText(b.note, 60))]);
+    await notify(db, p.user_id, 'join', `${u.nickname}님이 "${p.title.slice(0, 20)}"에 참여를 신청했어요.`, `/community/post/${p.id}`);
+    return J({ ok: true, joined: true });
   },
   'DELETE posts/:id': async (ctx, b, id) => {
     const u = await requireUser(ctx);
