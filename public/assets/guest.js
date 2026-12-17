@@ -27,7 +27,7 @@
     return $('.sheet', root);
   }
   function closeSheet() { root.innerHTML = ''; document.body.style.overflow = ''; }
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); const dr = document.querySelector('[data-drawer]'); if (dr && !dr.hidden) { dr.hidden = true; document.documentElement.classList.remove('no-scroll'); } } });
 
   /* ---- 카운트다운 ---- */
   function tickCountdown() {
@@ -59,6 +59,8 @@
   }
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-open-region]'); if (t) { e.preventDefault(); openRegionPicker(); }
+    const om = e.target.closest('[data-open-menu]'), cm = e.target.closest('[data-close-menu]'), dr = document.querySelector('[data-drawer]');
+    if (dr && (om || cm || e.target === dr)) { const open = !!om && dr.hidden; dr.hidden = !open; document.documentElement.classList.toggle('no-scroll', open); const mb = document.querySelector('[data-open-menu]'); if (mb) mb.setAttribute('aria-expanded', open ? 'true' : 'false'); }
     const c = e.target.closest('[data-clear-region]'); if (c) { delCookie('tpr_region'); }
   });
   const metaRegion = $('meta[name=tpr-region]'); if (metaRegion) setCookie('tpr_region', metaRegion.content);

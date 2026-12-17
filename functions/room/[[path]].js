@@ -3,7 +3,7 @@ import { pageCtx } from '../../lib/page.js';
 import { layout, breadcrumbs, faqHtml, faqJsonLd } from '../../lib/html.js';
 import { html, esc } from '../../lib/util.js';
 import { ROOM_GAMES } from '../../lib/room.js';
-import { playHead, playNav, findBand } from '../../lib/play-ui.js';
+import { playHead, playNav, findBand, guideLinks } from '../../lib/play-ui.js';
 import { PAGE_IMG, pageFigure, ogImage } from '../../lib/media.js';
 import { ASSET_V } from '../../lib/asset-version.js';
 import { notFound } from '../[[path]].js';
@@ -60,6 +60,7 @@ function landing(p) {
   <p>빔프로젝터나 큰 TV가 있는 파티룸이라면 입실하고 음식을 기다리는 10분 동안 퀴즈쇼 다섯 문제로 시작해 보세요. 점수는 자동으로 계산돼요.</p></div>
   ${faqHtml(faqs)}
 </div></section>
+${guideLinks(['phone-connect-games-guide', 'partyroom-games-no-prep', 'reunion-partyroom-guide'])}
 ${findBand('TV·빔프로젝터가 있는 파티룸 찾기', '큰 화면이 있는 공간이면 폰 연결 게임이 훨씬 재미있어요.')}
 <script src="/assets/room.js?v=${ASSET_V}" defer></script>`;
   return html(layout({

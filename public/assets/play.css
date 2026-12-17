@@ -372,3 +372,4 @@
 .pp-tt a{color:var(--point-ink);font-weight:700;text-decoration:underline}
 .pp-sec .cl{margin:0 0 8px}
 @media print{.hdr,.ftr,.bnav,.pp-nav,.pl-act,.pp-sec:not(#timetable),.sec:not(.sec-top),.lead,.bc,.chips,.pl-form{display:none!important}.pl-box{border:0;padding:0}}
+.gm-cover{aspect-ratio:21/9;margin:16px 0 20px}@media(max-width:640px){.gm-cover{aspect-ratio:16/9}}

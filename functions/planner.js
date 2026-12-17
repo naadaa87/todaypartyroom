@@ -2,7 +2,7 @@
 import { pageCtx } from '../lib/page.js';
 import { layout, breadcrumbs, faqHtml, faqJsonLd } from '../lib/html.js';
 import { html, esc } from '../lib/util.js';
-import { playHead } from '../lib/play-ui.js';
+import { playHead, guideLinks } from '../lib/play-ui.js';
 import { PAGE_IMG, ogImage } from '../lib/media.js';
 import { ASSET_V } from '../lib/asset-version.js';
 
@@ -85,6 +85,7 @@ export async function onRequestGet(context) {
   <p><b>누가 무엇을 맡을지</b> 나누세요. 음식 주문, 케이크 찾기, 사진, 뒷정리 네 가지만 나눠도 총무 혼자 뛰어다니는 일이 줄어요. 뒷정리 당번은 <a href="/play/ladder">사다리 타기</a>로 뽑으면 군말이 없어요.</p></div>
   ${faqHtml(faqs)}
 </div></section>
+${guideLinks(['party-food-quantity-guide', 'party-timetable-3hours', 'split-the-bill-partyroom', 'party-dday-checklist'])}
 <script src="/assets/prep.js?v=${ASSET_V}" defer></script>`;
   return html(layout({
     settings, regions: p.regions, region: p.region, site, nav: 'prep', extraHead: playHead,

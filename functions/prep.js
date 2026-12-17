@@ -3,7 +3,7 @@ import { pageCtx } from '../lib/page.js';
 import { layout, breadcrumbs, faqHtml, faqJsonLd, rail } from '../lib/html.js';
 import { html, esc } from '../lib/util.js';
 import { all } from '../lib/db.js';
-import { playHead } from '../lib/play-ui.js';
+import { playHead, guideLinks } from '../lib/play-ui.js';
 import { PAGE_IMG, ogImage, brandImg, articleImg } from '../lib/media.js';
 
 export const hubCard = (href, img, k, t, d) => `<a class="hub-card" href="${href}"><div class="hub-pic">${brandImg(img, '', { size: 's' })}</div><span class="eyebrow">${k}</span><b>${t}</b><p>${d}</p></a>`;
@@ -38,6 +38,7 @@ ${arts.length ? `<section class="sec sf-row"><div class="wrap"><div class="row-h
   ${rail(arts.map(a => `<a class="jr-card" href="/magazine/${esc(a.slug)}"><div class="jr-pic">${brandImg(articleImg(a.slug, a.category), '', { size: 's' })}</div><b class="jr-t">${esc(a.title)}</b><p>${esc(a.summary)}</p></a>`))}
 </div></section>` : ''}
 <section class="sec"><div class="wrap narrow">${faqHtml(faqs)}</div></section>
+${guideLinks(['treasurer-guide', 'party-food-quantity-guide', 'invitation-wording-examples', 'cake-size-by-people', 'partyroom-decoration-basics', 'partyroom-checkout-cleaning'], '준비할 때 읽어 두면 좋은 글')}
 <section class="sec"><div class="wrap"><div class="pl-band"><div><b>장소부터 정해 볼까요?</b><p>지역·인원·예산으로 고르고, 오늘·내일 비는 곳은 할인가로.</p></div><div class="pl-band-a"><a class="btn btn-d" href="/spaces">파티룸 찾기</a><a class="btn btn-o" href="/deals/today">오늘 특가</a></div></div></div></section>`;
   return html(layout({
     settings, regions: p.regions, region: p.region, site, nav: 'prep', extraHead: playHead,

@@ -3,7 +3,7 @@ import { pageCtx } from '../../lib/page.js';
 import { layout, breadcrumbs, faqHtml, faqJsonLd } from '../../lib/html.js';
 import { html, esc } from '../../lib/util.js';
 import { ROOM_GAMES } from '../../lib/room.js';
-import { playHead, playNav } from '../../lib/play-ui.js';
+import { playHead, playNav, guideLinks } from '../../lib/play-ui.js';
 import { PAGE_IMG, pageFigure, ogImage } from '../../lib/media.js';
 import { ASSET_V } from '../../lib/asset-version.js';
 import { notFound } from '../[[path]].js';
@@ -55,6 +55,7 @@ function landing(p) {
   <ul class="pl-tips"><li>초대 링크는 함께할 사람에게만 보내 주세요.</li><li>채팅에 전화번호를 적으면 자동으로 가려져요. 개인 정보는 적지 않는 편이 안전해요.</li><li>다른 사람을 불편하게 하는 말은 하지 않아요. 방을 만든 사람은 참가자를 내보낼 수 있어요.</li></ul>
   ${faqHtml(faqs)}
 </div></section>
+${guideLinks(['online-party-guide', 'icebreaking-for-first-meeting', 'new-year-countdown-party'])}
 <section class="sec"><div class="wrap"><div class="pl-band"><div><b>다음엔 진짜로 모여 볼까요?</b><p>오늘·내일 비어 있는 파티룸을 할인가로 찾아보세요.</p></div><div class="pl-band-a"><a class="btn btn-d" href="/spaces">파티룸 찾기</a><a class="btn btn-o" href="/invite">초대장 만들기</a></div></div></div></section>
 <script src="/assets/room.js?v=${ASSET_V}" defer></script>`;
   return html(layout({

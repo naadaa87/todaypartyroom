@@ -4,7 +4,7 @@ import { layout, breadcrumbs, faqHtml, faqJsonLd } from '../../lib/html.js';
 import { html, esc } from '../../lib/util.js';
 import { TOOLS, toolBySlug, GAMES } from '../../lib/play-data.js';
 import { PENALTY, MENU, MISSION, TOAST } from '../../lib/play-decks.js';
-import { playHead, playScript, playData, toolCard, playNav, findBand, gameCard } from '../../lib/play-ui.js';
+import { playHead, playScript, playData, toolCard, playNav, findBand, gameCard, guideLinks } from '../../lib/play-ui.js';
 import { PAGE_IMG, pageFigure, ogImage } from '../../lib/media.js';
 import { notFound } from '../[[path]].js';
 
@@ -45,6 +45,7 @@ function hub(p) {
 </div></section>
 <section class="sec"><div class="wrap"><h2 class="pl-h2">도구와 같이 하면 좋은 게임</h2><div class="gm-grid">${picks.map(gameCard).join('')}</div><p class="pl-more"><a class="btn btn-o" href="/games">파티게임 전부 보기</a></p></div></section>
 <section class="sec"><div class="wrap narrow">${faqHtml(faqs)}</div></section>
+${guideLinks(['party-timetable-3hours', 'partyroom-games-no-prep', 'treasurer-guide'])}
 ${findBand()}`;
   return html(layout({
     settings, regions: p.regions, region: p.region, site, nav: 'play', extraHead: playHead,

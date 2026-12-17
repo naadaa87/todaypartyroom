@@ -4,8 +4,8 @@ import { layout, breadcrumbs, faqHtml, faqJsonLd } from '../../lib/html.js';
 import { html, esc } from '../../lib/util.js';
 import { GAMES, gameBySlug, CATS, NOISE, SETS } from '../../lib/play-data.js';
 import { DECKS } from '../../lib/play-decks.js';
-import { playHead, playScript, playData, gameCard, playNav, findBand, people } from '../../lib/play-ui.js';
-import { PAGE_IMG, ogImage, brandImg } from '../../lib/media.js';
+import { playHead, playScript, playData, gameCard, playNav, findBand, people, guideLinks } from '../../lib/play-ui.js';
+import { PAGE_IMG, ogImage, brandImg, GAME_CAT_IMG } from '../../lib/media.js';
 import { notFound } from '../[[path]].js';
 
 export async function onRequestGet(context) {
@@ -48,6 +48,7 @@ function hub(p) {
   <p>한 게임은 15분을 넘기지 않는 편이 좋아요. 두 시간 모임이라면 가벼운 게임 하나, 팀 게임 하나, 이야기하는 게임 하나면 충분해요. 진행표가 필요하면 <a href="/planner#timetable">파티 플래너</a>에서 만들어 보세요.</p></div>
   ${faqHtml(faqs)}
 </div></section>
+${guideLinks(['partyroom-games-no-prep', 'icebreaking-for-first-meeting', 'phone-connect-games-guide', 'party-timetable-3hours'])}
 ${findBand()}${playScript}`;
   return html(layout({
     settings, regions: p.regions, region: p.region, site, nav: 'play', extraHead: playHead,
@@ -91,6 +92,15 @@ function playBlock(g) {
   return { stage: `<div class="pl-box" id="play"><p class="pl-box-t">바로 하기</p>${stage}</div>${room}`, data };
 }
 
+const GUIDE_BY_CAT = {
+  talk: ['partyroom-games-no-prep', 'partyroom-noise-manners'],
+  body: ['party-timetable-3hours', 'partyroom-noise-manners'],
+  quiz: ['phone-connect-games-guide', 'workshop-partyroom-guide'],
+  ice: ['icebreaking-for-first-meeting', 'find-party-members'],
+  paper: ['partyroom-games-no-prep', 'christmas-party-partyroom'],
+  family: ['family-gathering-partyroom', 'kids-party-partyroom-guide'],
+};
+
 function gamePage(p, g) {
   const { settings, site } = p;
   const bc = breadcrumbs([{ name: '홈', href: '/' }, { name: '파티게임', href: '/games' }, { name: g.name, href: `/games/${g.slug}` }], site);
@@ -103,6 +113,7 @@ function gamePage(p, g) {
   <span class="gm-cat c-${g.cat}">${esc(CATS[g.cat][0])}</span>
   <h1>${esc(g.name)} 하는 법</h1>
   <p class="lead">${esc(g.one)}. 규칙과 진행 순서, 더 재미있게 하는 요령을 정리했어요.</p>
+  <figure class="art-cover gm-cover">${brandImg(GAME_CAT_IMG[g.cat][0], GAME_CAT_IMG[g.cat][1], { lazy: false })}</figure>
   <dl class="gm-spec"><div><dt>인원</dt><dd>${people(g)}</dd></div><div><dt>걸리는 시간</dt><dd>${g.mins}분 안팎</dd></div><div><dt>준비물</dt><dd>${esc(g.prep)}</dd></div><div><dt>소리</dt><dd>${NOISE[g.noise]}</dd></div></dl>
   <h2 class="pl-h2">30초 규칙</h2>
   <ul class="pl-rule">${g.rule.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
@@ -119,6 +130,7 @@ function gamePage(p, g) {
   <div class="post-a"><button type="button" class="btn btn-o" data-share="${url}">공유</button><a class="btn btn-o" href="/play">놀이터 도구</a><a class="btn btn-p" href="/games">다른 게임 보기</a></div>
 </div></article>
 <section class="sec"><div class="wrap"><h2 class="pl-h2">이어서 하기 좋은 게임</h2><div class="gm-grid">${[...same, ...others].slice(0, 4).map(gameCard).join('')}</div></div></section>
+${guideLinks(GUIDE_BY_CAT[g.cat])}
 ${findBand()}
 ${data ? playData(data) : ''}${playScript}`;
   return html(layout({
@@ -126,7 +138,7 @@ ${data ? playData(data) : ''}${playScript}`;
     title: `${g.name} 하는 법 — 규칙·진행 순서·꿀팁 (${people(g)}) | ${settings.site_name}`,
     description: `${g.name} 규칙: ${g.rule.join(' ')} ${people(g)}, ${g.mins}분 안팎.${g.play && g.play.k !== 'tool' ? ' 화면에서 바로 할 수 있어요.' : ''}`.slice(0, 160),
     keywords: [g.name, ...g.alias, `${g.name} 하는 법`, `${g.name} 규칙`, '파티 게임', '모임 게임'].join(', '),
-    canonical: url, og: { type: 'article', image: ogImage(site, PAGE_IMG.games.img) },
+    canonical: url, og: { type: 'article', image: ogImage(site, GAME_CAT_IMG[g.cat][0]) },
     jsonld: [bc.ld, faqJsonLd(faqs), { '@context': 'https://schema.org', '@type': 'HowTo', name: `${g.name} 하는 법`, description: g.one, totalTime: `PT${g.mins}M`, supply: g.prep === '없음' ? undefined : [{ '@type': 'HowToSupply', name: g.prep }], step: g.steps.map((s, i) => ({ '@type': 'HowToStep', position: i + 1, text: s })) }],
     body,
   }));

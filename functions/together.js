@@ -3,7 +3,7 @@ import { pageCtx } from '../lib/page.js';
 import { layout, breadcrumbs, faqHtml, faqJsonLd } from '../lib/html.js';
 import { html, esc } from '../lib/util.js';
 import { listPosts, postRow } from '../lib/community.js';
-import { playHead } from '../lib/play-ui.js';
+import { playHead, guideLinks } from '../lib/play-ui.js';
 import { PAGE_IMG, ogImage } from '../lib/media.js';
 import { hubCard } from './prep.js';
 
@@ -43,6 +43,7 @@ ${wanted.rows.length ? `<section class="sec"><div class="wrap"><div class="row-h
   <ul class="pl-tips"><li>처음 만나는 자리는 여럿이 함께하는 공간에서, 끝나는 시간을 정해 두고 만나요.</li><li>회비는 미리 보내지 않고 현장에서 영수증을 보며 나눠요. <a href="/planner#split">N빵 계산기</a>를 쓰면 편해요.</li><li>연락처는 참여가 확정된 뒤에 나눠요. 게시판에 적은 전화번호는 자동으로 가려져요.</li><li>투자·판매·종교 권유, 술을 강요하는 모임은 신고해 주세요.</li></ul>
   ${faqHtml(faqs)}
 </div></section>
+${guideLinks(['find-party-members', 'icebreaking-for-first-meeting', 'treasurer-guide'])}
 <section class="sec"><div class="wrap"><div class="pl-band"><div><b>인원이 모였나요?</b><p>초대장으로 참석을 확정하고, 인원에 맞는 파티룸을 찾아보세요.</p></div><div class="pl-band-a"><a class="btn btn-d" href="/spaces">파티룸 찾기</a><a class="btn btn-o" href="/invite">초대장 만들기</a></div></div></div></section>`;
   return html(layout({
     settings, regions: p.regions, region: p.region, site, nav: 'together', extraHead: playHead,

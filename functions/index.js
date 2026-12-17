@@ -7,7 +7,10 @@ import { html, esc, todayStr, addDays, won, parseJSON, dateLabel } from '../lib/
 import { listPosts, hotPosts, postRow, timeAgo } from '../lib/community.js';
 import { ranking, levelOf } from '../lib/members.js';
 import { CAPACITIES } from './spaces.js';
-import { HERO_BRAND, THEME_IMG, articleImg, brandImg, brandSrc, ideasFor } from '../lib/media.js';
+import { HERO_BRAND, THEME_IMG, PAGE_IMG, articleImg, brandImg, brandSrc, ideasFor } from '../lib/media.js';
+import { playHead } from '../lib/play-ui.js';
+import { GAMES, TOOLS } from '../lib/play-data.js';
+import { hubCard } from './prep.js';
 
 export async function onRequestGet(context) {
   const p = await pageCtx(context);
@@ -102,7 +105,7 @@ export async function onRequestGet(context) {
   const body = `
 ${hero}
 <section class="sec sec-tight"><div class="wrap">${tsale}
-  <div class="th-head"><h2>어떤 모임인가요?</h2><div class="chips"><a class="chip" href="/capacity/6">4~6인 소규모</a><a class="chip" href="/capacity/15">15인 이상</a><a class="chip" href="/tools">1인 비용 계산기</a></div></div>
+  <div class="th-head"><h2>어떤 모임인가요?</h2><div class="chips"><a class="chip" href="/capacity/6">4~6인 소규모</a><a class="chip" href="/capacity/15">15인 이상</a><a class="chip" href="/planner#split">1인 비용 계산기</a></div></div>
   <div class="th-rail">${themes.slice(0, 9).map(themeCard).join('')}</div>
 </div></section>
 
@@ -136,18 +139,32 @@ ${themeRows.map(({ t, list }) => `<section class="sec sf-row"><div class="wrap">
   ${rail(ideas.map(ideaCard))}
 </div></section>
 
+<section class="sec sf-row"><div class="wrap">
+  ${rowHead('파티 당일, 뭐 하고 놀까요?', '규칙부터 진행까지 화면에서 바로 해요. 설치도 가입도 없어요.', '/games')}
+  <div class="hub-grid hub-home">
+    ${hubCard('/games', PAGE_IMG.games.img, 'PARTY GAMES', `파티게임 ${GAMES.length}가지`, '라이어·밸런스·몸으로 말해요, 하는 법과 바로 하기')}
+    ${hubCard('/play', PAGE_IMG.play.img, 'PLAYGROUND', `놀이터 도구 ${TOOLS.length}가지`, '팀 나누기·사다리·룰렛·타이머·점수판')}
+    ${hubCard('/room', PAGE_IMG.room.img, 'PHONE CONNECT', '폰 연결 게임', 'TV에 문제를 띄우고 각자 휴대폰으로 답해요')}
+    ${hubCard('/live', PAGE_IMG.live.img, 'ONLINE', '온라인 파티룸', '멀리 있는 친구와 링크 하나로 모여요')}
+  </div>
+  <div class="chips home-chips">${['liar-game', 'balance-game', 'charades', 'chosung-quiz', 'mafia', 'image-game', 'yut-nori'].map(sl => { const g = GAMES.find(x => x.slug === sl); return g ? `<a class="chip" href="/games/${g.slug}">${esc(g.name)}</a>` : ''; }).join('')}<a class="chip" href="/play/ladder">사다리 타기</a><a class="chip" href="/play/penalty">벌칙 룰렛</a></div>
+</div></section>
+
 <section class="sec sf-row" data-recent hidden><div class="wrap">
   ${rowHead('최근 본 파티룸')}
   <div class="chips" data-recent-list></div>
 </div></section>
 
 <section class="sec sf-row"><div class="wrap">
-  <div class="row-h"><div><h2>파티룸 구해요, 호스트가 먼저 제안해요</h2><p>날짜·인원·예산만 올리면 조건이 맞는 공간에서 답이 와요.</p></div><a class="btn btn-o" href="/community/write?board=wanted" data-need-login>구해요 글 올리기</a></div>
+  ${rowHead('같이 놀 사람, 여기서 찾아요', '파티룸을 같이 빌릴 사람을 모으고, 원하는 조건을 올려 호스트의 제안을 받아요.', '/together')}
+  <div class="tg-tiles"><a href="/community/crew"><i>🙌</i><b>파티팀 모집</b><span>파티룸 같이 빌릴 사람 찾기</span></a><a href="/community/meetup"><i>🧩</i><b>모임</b><span>꾸준히 만나는 취미 모임</span></a><a href="/community/wanted"><i>📣</i><b>파티룸 구해요</b><span>조건을 올리면 호스트가 제안</span></a><a href="/invite"><i>💌</i><b>초대장 만들기</b><span>링크로 보내고 참석 받기</span></a></div>
+  <div class="row-h row-h2"><div><h3>파티룸 구해요</h3></div><a class="btn btn-o" href="/community/write?board=wanted" data-need-login>구해요 글 올리기</a></div>
   ${wanted.length ? `<div class="want-grid">${wanted.slice(0, 3).map(wantedCard).join('')}</div>` : `<div class="empty sm"><p>아직 올라온 글이 없어요. 날짜와 인원만 적어 두면 호스트가 먼저 제안해요.</p></div>`}
 </div></section>
 
 ${articles.length ? `<section class="sec sf-row"><div class="wrap">
-  ${rowHead('파티 준비, 이것만 알면 돼요', '고르는 법부터 가격, 준비물까지 정리했어요.', '/magazine')}
+  ${rowHead('파티 준비, 이것만 알면 돼요', '고르는 법부터 가격, 준비물까지 정리했어요.', '/prep')}
+  <div class="chips home-chips top"><a class="chip" href="/invite">초대장 만들기</a><a class="chip" href="/planner#qty">준비물 수량 계산</a><a class="chip" href="/planner#split">N빵 계산기</a><a class="chip" href="/planner#timetable">진행표 만들기</a><a class="chip" href="/magazine">가이드 전체</a></div>
   ${rail(articles.map(journalCard))}
 </div></section>` : ''}
 
@@ -173,7 +190,7 @@ ${articles.length ? `<section class="sec sf-row"><div class="wrap">
 ${hostCta(settings)}`;
 
   return html(layout({
-    settings, regions, region, site, nav: 'home',
+    settings, regions, region, site, nav: 'home', extraHead: playHead,
     title: `${settings.site_name} — ${settings.site_tagline}`,
     description: `누구나 무료로 파티룸을 올리고 찾는 오픈 플랫폼. ${totalLive ? `${scopeName} 파티룸 ${totalLive}곳, ` : ''}오늘·내일 비는 파티룸 특가와 타임딜을 지역·인원·예산별로 비교하고, 후기와 파티 꿀팁까지 한곳에서 확인하세요.`,
     keywords: '파티룸, 파티룸 대여, 파티룸 예약, 당일 파티룸, 오늘 파티룸, 파티룸 특가, 생일파티 장소, 브라이덜샤워, 송년회 장소, 모임 공간',
