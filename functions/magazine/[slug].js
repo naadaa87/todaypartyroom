@@ -1,4 +1,5 @@
 import { pageCtx } from '../../lib/page.js';
+import { MENU_KEYWORDS } from '../../lib/keywords.js';
 import { layout, breadcrumbs, hostCta, dealCard, cardGrid, sectionTitle, faqHtml, faqJsonLd } from '../../lib/html.js';
 import { one, all, regionUrl } from '../../lib/db.js';
 import { loadDeals } from '../../lib/deals.js';
@@ -28,16 +29,16 @@ export async function onRequestGet(context) {
   const faqs = parseJSON(a.faq_json, []);
   const CAT = { guide: '가이드', tip: '이용 팁', host: '호스트', report: '리포트' };
   const more = await all(p.db, 'SELECT slug, title, summary FROM articles WHERE published = 1 AND slug != ? ORDER BY (category = ?) DESC, id LIMIT 4', [a.slug, a.category]);
-  const bc = breadcrumbs([{ name: '홈', href: '/' }, { name: '가이드', href: '/magazine' }, { name: a.title, href: `/magazine/${a.slug}` }], site);
+  const bc = breadcrumbs(a.category === 'host' ? [{ name: '홈', href: '/' }, { name: '호스트 안내', href: '/host' }, { name: '운영 가이드', href: '/host/guide' }, { name: a.title, href: `/magazine/${a.slug}` }] : [{ name: '홈', href: '/' }, { name: '가이드', href: '/magazine' }, { name: a.title, href: `/magazine/${a.slug}` }], site);
   const body = `<article class="sec sec-top"><div class="wrap narrow">${bc.html}<h1>${esc(a.title)}</h1><p class="muted">${esc(CAT[a.category] || a.category)} · ${esc((a.updated_at || '').slice(0, 10))} 고침 · ${esc(settings.site_name)} 편집팀</p>
   ${a.summary ? `<p class="lead">${esc(a.summary)}</p>` : ''}
   <div class="prose">${renderBody(a.body)}</div>
   ${faqs.length ? faqHtml(faqs) : ''}
-  <div class="post-a"><button type="button" class="btn btn-o" data-share="${site}/magazine/${esc(a.slug)}">공유</button><a class="btn btn-o" href="/community/tip">꿀팁 게시판 보기</a><a class="btn btn-p" href="/spaces">파티룸 찾기</a></div>
+  <div class="post-a"><button type="button" class="btn btn-o" data-share="${site}/magazine/${esc(a.slug)}">공유</button>${a.category === 'host' ? '<a class="btn btn-o" href="/host/guide">운영 가이드 전체</a><a class="btn btn-o" href="/host/apply">입점 신청만 하기</a><a class="btn btn-p" href="/host/app#signup">무료로 공간 올리기</a>' : '<a class="btn btn-o" href="/community/tip">꿀팁 게시판 보기</a><a class="btn btn-p" href="/spaces">파티룸 찾기</a>'}</div>
   ${region ? `<p><a class="btn btn-o" href="${regionUrl(regions, region)}">${esc(region.name)} 파티룸 보기</a></p>` : ''}
   </div></article>
   ${deals.length ? `<section class="sec"><div class="wrap">${sectionTitle(`${esc(region.name)} 지금 열린 딜`)}${cardGrid(deals.map(c => dealCard(c, { regions })))}</div></section>` : ''}
   ${more.length ? `<section class="sec"><div class="wrap narrow">${sectionTitle('이어서 읽기')}<div class="art-list">${more.map(m => `<a class="art" href="/magazine/${esc(m.slug)}"><b>${esc(m.title)}</b><span>${esc(m.summary)}</span></a>`).join('')}</div></div></section>` : ''}
   ${hostCta(settings)}`;
-  return html(layout({ settings, regions, region: p.region, site, nav: 'magazine', ogType: 'article', title: `${a.title} — ${settings.site_name}`, description: a.summary || a.title, canonical: `${site}/magazine/${a.slug}`, jsonld: [bc.ld, { '@context': 'https://schema.org', '@type': 'Article', headline: a.title, description: a.summary, inLanguage: 'ko-KR', mainEntityOfPage: `${site}/magazine/${a.slug}`, datePublished: String(a.created_at || '').replace(' ', 'T') + '+00:00', dateModified: String(a.updated_at || '').replace(' ', 'T') + '+00:00', author: { '@type': 'Organization', name: settings.site_name, url: site }, publisher: { '@type': 'Organization', name: settings.site_name, url: site } }, ...(faqs.length ? [faqJsonLd(faqs)] : [])], body }));
+  return html(layout({ settings, regions, region: p.region, site, nav: a.category === 'host' ? 'host' : 'magazine', keywords: a.category === 'host' ? `${a.title.split(/[:,]/)[0]}, ${MENU_KEYWORDS['/host/guide']}` : undefined, ogType: 'article', title: `${a.title} — ${settings.site_name}`, description: a.summary || a.title, canonical: `${site}/magazine/${a.slug}`, jsonld: [bc.ld, { '@context': 'https://schema.org', '@type': 'Article', headline: a.title, description: a.summary, inLanguage: 'ko-KR', mainEntityOfPage: `${site}/magazine/${a.slug}`, datePublished: String(a.created_at || '').replace(' ', 'T') + '+00:00', dateModified: String(a.updated_at || '').replace(' ', 'T') + '+00:00', author: { '@type': 'Organization', name: settings.site_name, url: site }, publisher: { '@type': 'Organization', name: settings.site_name, url: site } }, ...(faqs.length ? [faqJsonLd(faqs)] : [])], body }));
 }
