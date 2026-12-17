@@ -4,6 +4,7 @@ import { layout, breadcrumbs, faqHtml, faqJsonLd, orgJsonLd } from '../lib/html.
 import { html, esc } from '../lib/util.js';
 import { PUBLIC_TOOLS, HOST_TOOLS } from '../lib/mcp-tools.js';
 import { agentLinks, MCP_VERSIONS } from '../lib/agent.js';
+import { PAGE_IMG, pageFigure, ogImage } from '../lib/media.js';
 
 export const copyBox = (v, label = '복사') => `<div class="code-box"><code>${esc(v)}</code><button type="button" class="code-copy" data-copy="${esc(v)}">${label}</button></div>`;
 
@@ -37,6 +38,7 @@ export async function onRequestGet(context) {
   <div class="ai-url"><span>MCP 서버 주소</span>${copyBox(L.mcp, '주소 복사')}</div>
   <div class="ai-cta"><a class="btn btn-p btn-lg" href="#connect">연결 방법 보기</a><a class="btn btn-o btn-lg" href="/host/apply">직접 입점 신청</a></div>
   <ul class="ai-facts"><li><b>${PUBLIC_TOOLS.length}개</b><span>누구나 쓰는 도구</span></li><li><b>${HOST_TOOLS.length}개</b><span>호스트 전용 도구</span></li><li><b>0원</b><span>연결·등록·수수료</span></li><li><b>${MCP_VERSIONS[0]}</b><span>MCP 최신 규격 지원</span></li></ul>
+  ${pageFigure(PAGE_IMG.forAi.img, PAGE_IMG.forAi.alt)}
 </div></section>
 
 <section class="sec"><div class="wrap">
@@ -111,7 +113,7 @@ curl -X POST ${esc(site)}/mcp \\
     settings, regions: p.regions, region: p.region, site,
     title: `AI 비서 연결 — MCP 서버·공개 API·입점 신청 | ${name}`,
     description: `${name}을 Claude·ChatGPT 같은 AI 비서에 연결하세요. MCP 서버와 공개 API로 파티룸 검색, 특가 확인, 호스트 무료 입점 신청, 제휴·협찬 제안, 예약 신청을 AI가 대신 처리합니다.`,
-    canonical: `${site}/for-ai`, bodyClass: 'pg-ai',
+    canonical: `${site}/for-ai`, og: { image: ogImage(site, PAGE_IMG.forAi.img) }, bodyClass: 'pg-ai',
     extraHead: `<link rel="alternate" type="text/markdown" href="${site}/for-ai.md">`,
     jsonld: [bc.ld, orgJsonLd(settings, site), faqJsonLd(faqs),
       { '@context': 'https://schema.org', '@type': 'WebAPI', name: `${name} 공개 API·MCP 서버`, description: '한국 파티룸 검색, 오늘·내일 특가, 호스트 입점 신청, 제휴·협찬 제안, 예약 신청', url: `${site}/for-ai`, documentation: `${site}/openapi.json`, termsOfService: `${site}/terms`, provider: { '@type': 'Organization', name, url: site }, potentialAction: [{ '@type': 'ConsumeAction', target: `${site}/mcp` }, { '@type': 'ConsumeAction', target: `${site}/api/v1` }] }],

@@ -5,6 +5,7 @@ import { html, esc } from '../lib/util.js';
 import { one } from '../lib/db.js';
 import { PARTNER_KINDS } from '../lib/agent.js';
 import { copyBox } from './for-ai.js';
+import { PAGE_IMG, pageFigure, ogImage } from '../lib/media.js';
 
 const KIND_TEXT = {
   sponsorship: '파티 용품, 음료·간식, 뷰티·라이프 브랜드의 샘플링과 경품. 파티룸 이벤트 특가에 혜택으로 붙일 수 있습니다.',
@@ -34,6 +35,7 @@ export async function onRequestGet(context) {
   <h1>파티를 준비하는 순간에<br><em>함께할 브랜드</em>를 찾습니다</h1>
   <p class="ai-lead">${esc(settings.site_name)}은 파티룸을 찾는 손님과 공간을 운영하는 호스트가 함께 모이는 오픈 플랫폼입니다. 협찬, 제휴, 광고, 공동 기획, 취재 모두 이 화면이나 AI 비서로 제안해 주세요.</p>
   <ul class="ai-facts"><li><b>${spaces}곳</b><span>공개된 파티룸</span></li><li><b>${c.hosts}</b><span>활동 호스트</span></li><li><b>${c.users}</b><span>회원</span></li><li><b>2일</b><span>회신까지(영업일)</span></li></ul>
+  ${pageFigure(PAGE_IMG.partners.img, PAGE_IMG.partners.alt)}
 </div></section>
 
 <section class="sec"><div class="wrap">
@@ -66,7 +68,7 @@ export async function onRequestGet(context) {
     settings, regions: p.regions, region: p.region, site,
     title: `제휴·협찬·광고 제안 | ${settings.site_name}`,
     description: `${settings.site_name}과 함께할 브랜드를 찾습니다. 파티 용품 협찬, 할인 제휴, 광고, 공동 기획, 취재 제안을 이 화면이나 AI 비서로 보내 주세요. 영업일 2일 안에 회신합니다.`,
-    canonical: `${site}/partners`, bodyClass: 'pg-ai',
+    canonical: `${site}/partners`, og: { image: ogImage(site, PAGE_IMG.partners.img) }, bodyClass: 'pg-ai',
     jsonld: [bc.ld, faqJsonLd(faqs), { '@context': 'https://schema.org', '@type': 'ContactPage', name: '제휴·협찬 제안', url: `${site}/partners`, potentialAction: { '@type': 'CommunicateAction', name: '제휴·협찬 제안', target: { '@type': 'EntryPoint', urlTemplate: `${site}/api/v1/partnerships`, httpMethod: 'POST', contentType: 'application/json' } } }],
     body,
   }));

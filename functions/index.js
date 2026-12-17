@@ -7,6 +7,7 @@ import { html, esc, todayStr, addDays, won, parseJSON, dateLabel } from '../lib/
 import { listPosts, hotPosts, postRow, timeAgo } from '../lib/community.js';
 import { ranking, levelOf } from '../lib/members.js';
 import { CAPACITIES } from './spaces.js';
+import { HERO_BRAND, THEME_IMG, articleImg, brandImg, brandSrc, ideasFor } from '../lib/media.js';
 
 export async function onRequestGet(context) {
   const p = await pageCtx(context);
@@ -45,15 +46,21 @@ export async function onRequestGet(context) {
     heroList = picks.map(pk => { const sp = found.find(f => f.slug === pk.slug); if (!sp) return null; const ph = photosOf(sp)[pk.n - 1]; return ph && ph !== PLACEHOLDER ? { sp, img: String(ph).replace('#keep', '') } : null; }).filter(Boolean);
   }
   if (!heroList.length) heroList = recent.filter(realPhoto).slice(0, 5).map(sp => ({ sp, img: realPhoto(sp) }));
-  const slides = heroList.map(({ sp, img }, i) => {
+  // 브랜드 배너 4장 사이에 실제 공간 사진(최대 3장)을 섞어 보여 줍니다.
+  const brandSlide = (b) => ({ href: b.href, pc: brandSrc(b.pc), m: brandSrc(b.m), alt: b.alt, h: b.h, p: b.p, main: !!b.main });
+  const spaceSlides = heroList.slice(0, 3).map(({ sp, img }) => {
     const c = todayBySpace.get(sp.id);
-    if (i === 0) return { href: '/spaces', img, alt: `${sp.name} 파티룸`, h: '누구나 올리고,<br>누구나 찾는 파티룸', p: '등록비·수수료 0원, 오늘 특가까지 한곳에서', main: true };
     return { href: `/space/${sp.slug}`, img, alt: `${sp.name} 파티룸`, h: esc(sp.name), p: `${esc(sp.region_name || '')} · ${sp.capacity_std}~${sp.capacity_max}명 · ${c ? `오늘 특가 ${c.maxRate}%` : (sp.min_price ? `${won(sp.min_price)}부터` : '요금 문의')}` };
   });
-  if (!slides.length) slides.push({ href: '/spaces', img: '', alt: '', h: '누구나 올리고,<br>누구나 찾는 파티룸', p: '등록비·수수료 0원, 오늘 특가까지 한곳에서', main: true });
+  const slides = [brandSlide(HERO_BRAND.dining), brandSlide(HERO_BRAND.cinema), ...spaceSlides, brandSlide(HERO_BRAND.birthday), brandSlide(HERO_BRAND.rooftop)];
+  const slideImg = (sl, i) => {
+    const at = i ? 'loading="lazy" decoding="async"' : 'fetchpriority="high"';
+    if (sl.pc) return `<picture><source media="(max-width:767px)" srcset="${sl.m}" width="816" height="1020"><img src="${sl.pc}" alt="${esc(sl.alt)}" ${at} width="1536" height="600"></picture>`;
+    return sl.img ? `<img src="${esc(sl.img)}" alt="${esc(sl.alt)}" ${at} width="1200" height="520">` : '';
+  };
   const pad = (n) => String(n).padStart(2, '0');
   const hero = `<section class="sf-hero-sec"><div class="wrap"><div class="sf-hero" data-hero>
-  <div class="hero-track">${slides.map((sl, i) => `<a class="hero-slide" href="${sl.href}">${sl.img ? `<img src="${esc(sl.img)}" alt="${esc(sl.alt)}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} width="1200" height="520">` : ''}<div class="hero-cap">${sl.main ? `<h1>${sl.h}</h1>` : `<p class="hero-h">${sl.h}</p>`}<p>${sl.p}</p></div></a>`).join('')}</div>
+  <div class="hero-track">${slides.map((sl, i) => `<a class="hero-slide" href="${sl.href}">${slideImg(sl, i)}<div class="hero-cap">${sl.main ? `<h1>${sl.h}</h1>` : `<p class="hero-h">${sl.h}</p>`}<p>${sl.p}</p></div></a>`).join('')}</div>
   ${slides.length > 1 ? `<button type="button" class="hero-arr prev" aria-label="이전 배너"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button type="button" class="hero-arr next" aria-label="다음 배너"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
   <div class="hero-bar"><span style="width:${(100 / slides.length).toFixed(2)}%"></span></div><span class="hero-n"><b>01</b> / ${pad(slides.length)}</span>` : ''}
 </div></div></section>`;
@@ -85,12 +92,18 @@ export async function onRequestGet(context) {
     <span class="wc-f">댓글 ${r.comments_n || 0} · 조회 ${r.views || 0}</span></a>`;
   };
   const CAT = { guide: 'GUIDE', tip: 'TIP', host: 'FOR HOST', report: 'REPORT' };
-  const journalCard = (a) => `<a class="jr-card" href="/magazine/${esc(a.slug)}"><div class="jr-cover"><span class="eyebrow">${CAT[a.category] || 'GUIDE'}</span><b>${esc(a.title)}</b></div><p>${esc(a.summary)}</p></a>`;
+  const journalCard = (a) => `<a class="jr-card" href="/magazine/${esc(a.slug)}"><div class="jr-pic">${brandImg(articleImg(a.slug, a.category), '', { size: 's' })}</div><span class="eyebrow">${CAT[a.category] || 'GUIDE'}</span><b class="jr-t">${esc(a.title)}</b><p>${esc(a.summary)}</p></a>`;
+  // 테마 카드 (사진 + 이름)
+  const themeCard = (t) => { const ti = THEME_IMG[t.slug] || {}; return `<a class="th-card" href="/theme/${esc(t.slug)}"><div class="th-pic">${ti.img ? brandImg(ti.img, '', { size: 's' }) : ''}</div><b>${esc(t.name)}</b>${ti.sub ? `<span>${esc(ti.sub)}</span>` : ''}</a>`; };
+  // 모임 아이디어 카드
+  const ideas = ideasFor(Number(todayStr().slice(5, 7)), 10);
+  const ideaCard = (d) => `<a class="idea-card" href="${esc(d.href)}"><div class="idea-pic">${brandImg(d.img, '', { size: 's' })}</div><b>${esc(d.t)}</b><span>${esc(d.s)}</span></a>`;
 
   const body = `
 ${hero}
 <section class="sec sec-tight"><div class="wrap">${tsale}
-  <div class="chips sf-chips">${themes.slice(0, 8).map(t => `<a class="chip" href="/theme/${esc(t.slug)}">${esc(t.name)}</a>`).join('')}<a class="chip" href="/capacity/6">4~6인 소규모</a><a class="chip" href="/capacity/15">15인 이상</a><a class="chip" href="/tools">1인 비용 계산기</a></div>
+  <div class="th-head"><h2>어떤 모임인가요?</h2><div class="chips"><a class="chip" href="/capacity/6">4~6인 소규모</a><a class="chip" href="/capacity/15">15인 이상</a><a class="chip" href="/tools">1인 비용 계산기</a></div></div>
+  <div class="th-rail">${themes.slice(0, 9).map(themeCard).join('')}</div>
 </div></section>
 
 ${today.length ? `<section class="sec sf-row"><div class="wrap">
@@ -117,6 +130,11 @@ ${themeRows.map(({ t, list }) => `<section class="sec sf-row"><div class="wrap">
   ${rowHead(`${esc(t.name)}, 이런 곳은 어때요`, `${esc(t.name)}에 맞춰 고른 공간이에요.`, `/theme/${esc(t.slug)}`)}
   ${rail(list.map(s => spaceCard(s, s.min_price, t.name)))}
 </div></section>`).join('')}
+
+<section class="sec sf-row"><div class="wrap">
+  ${rowHead('이런 모임은 어때요', '요즘 많이 찾는 모임을 분위기별로 모았어요. 누르면 어울리는 공간을 보여 드려요.')}
+  ${rail(ideas.map(ideaCard))}
+</div></section>
 
 <section class="sec sf-row" data-recent hidden><div class="wrap">
   ${rowHead('최근 본 파티룸')}

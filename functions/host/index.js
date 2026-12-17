@@ -3,6 +3,7 @@ import { pageCtx } from '../../lib/page.js';
 import { layout, breadcrumbs, faqHtml, faqJsonLd } from '../../lib/html.js';
 import { html, esc } from '../../lib/util.js';
 import { all } from '../../lib/db.js';
+import { PAGE_IMG, pageFigure, ogImage } from '../../lib/media.js';
 
 export const HOST_FAQS = [
   { q: '파티룸 등록은 정말 무료인가요?', a: '등록비, 노출비, 예약 수수료 모두 0원입니다. 공간 등록부터 특가, 예약 신청 응대, 통계, AI 연결까지 돈을 내지 않고 쓸 수 있습니다. 요금 정책이 바뀌게 되면 최소 30일 전에 호스트센터와 이메일로 먼저 알립니다.' },
@@ -36,6 +37,7 @@ export async function onRequestGet(context) {
   <div class="hero-ctl"><a class="btn btn-p btn-lg" href="/host/app#signup">무료로 공간 올리기</a><a class="btn btn-o btn-lg" href="/host/apply">입점 신청만 하기</a></div>
   <p class="hero-live">이미 호스트라면 <a href="/host/app#login">로그인</a> · AI 비서로 신청하려면 <a href="/for-ai">AI 연결 안내</a></p>
   <div class="nums"><div><b>0원</b><span>등록비·수수료</span></div><div><b>5분</b><span>간편 등록 4단계</span></div><div><b>24시간</b><span>검수 완료 기준</span></div></div>
+  ${pageFigure(PAGE_IMG.host.img, PAGE_IMG.host.alt, 'tall')}
 </div></section>
 <section class="sec"><div class="wrap">
   <h2>편한 방법으로 올리세요</h2>
@@ -85,7 +87,7 @@ ${guides.length ? `<section class="sec"><div class="wrap"><h2>파티룸 운영 �
 <section class="sec"><div class="wrap cta-box"><h2>사진 3장과 요금표만 준비하세요</h2><p>가입 1분, 등록 5분. 검수는 보통 하루 안에 끝나요.</p><a class="btn btn-p btn-lg" href="/host/app#signup">무료로 공간 올리기</a> <a class="btn btn-o btn-lg" href="/host/apply">입점 신청만 하기</a>${settings.contact_kakao ? ` <a class="btn btn-o btn-lg" href="${esc(settings.contact_kakao)}" target="_blank" rel="noopener">카카오톡 문의</a>` : ''}</div></section>`;
   const howTo = { '@context': 'https://schema.org', '@type': 'HowTo', name: `${name}에 파티룸 무료 등록하는 방법`, description: '가입 후 간편 등록 4단계로 파티룸을 올리고 검수를 요청합니다. 등록비와 수수료는 없습니다.', totalTime: 'PT5M', estimatedCost: { '@type': 'MonetaryAmount', currency: 'KRW', value: 0 }, supply: [{ '@type': 'HowToSupply', name: '공간 사진 3장 이상' }, { '@type': 'HowToSupply', name: '평일·주말 요금표' }, { '@type': 'HowToSupply', name: '예약 받을 연락처' }], step: steps.map(([t, d], i) => ({ '@type': 'HowToStep', position: i + 1, name: t, text: d, url: `${site}/host#step-${i + 1}` })) };
   const service = { '@context': 'https://schema.org', '@type': 'Service', name: `${name} 파티룸 무료 등록`, serviceType: '파티룸·공간대여 등록 및 홍보', provider: { '@type': 'Organization', name, url: site }, areaServed: { '@type': 'Country', name: '대한민국' }, audience: { '@type': 'BusinessAudience', name: '파티룸·모임 공간 운영자' }, offers: { '@type': 'Offer', price: 0, priceCurrency: 'KRW', description: '등록비·노출비·예약 수수료 0원' }, potentialAction: { '@type': 'RegisterAction', target: `${site}/host/app#signup` } };
-  return html(layout({ settings, regions, region: p.region, site, nav: 'host', canonical: `${site}/host`,
+  return html(layout({ settings, regions, region: p.region, site, nav: 'host', canonical: `${site}/host`, og: { image: ogImage(site, PAGE_IMG.host.img) },
     title: `파티룸 무료 등록·홍보 — 수수료 0원, 4단계 5분 | ${name} 호스트`,
     description: `파티룸을 무료로 등록하고 홍보하세요. 등록비·노출비·수수료 0원, 간편 등록 4단계 5분, 소개 글 자동 초안, 전날·당일 특가 자동 노출, 예약 신청 응대와 AI 비서 연결까지 한곳에서.`,
     jsonld: [bc.ld, faqJsonLd(HOST_FAQS), howTo, service], body }));

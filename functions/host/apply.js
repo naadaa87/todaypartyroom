@@ -4,6 +4,7 @@ import { layout, breadcrumbs, faqHtml, faqJsonLd } from '../../lib/html.js';
 import { html, esc } from '../../lib/util.js';
 import { WANTS } from '../../lib/agent.js';
 import { copyBox } from '../for-ai.js';
+import { PAGE_IMG, pageFigure, ogImage } from '../../lib/media.js';
 
 export async function onRequestGet(context) {
   const p = await pageCtx(context);
@@ -22,6 +23,7 @@ export async function onRequestGet(context) {
   <h1>계정 없이,<br><em>3분이면</em> 입점 신청 끝</h1>
   <p class="ai-lead">공간 이름과 연락처, 위치만 있으면 됩니다. 운영팀이 확인하고 공간 초안까지 만들어 계정 시작 링크를 보내 드려요. 등록비·노출비·수수료는 0원입니다.</p>
   <ol class="ai-flow"><li><b>신청</b><span>지금 이 화면 또는 AI 비서</span></li><li><b>운영팀 확인</b><span>영업일 24시간 이내</span></li><li><b>계정 시작</b><span>링크에서 비밀번호 설정</span></li><li><b>공개</b><span>사진·요금 확인 후</span></li></ol>
+  ${pageFigure(PAGE_IMG.hostApply.img, PAGE_IMG.hostApply.alt, 'tall')}
 </div></section>
 
 <section class="sec"><div class="wrap narrow">
@@ -57,7 +59,7 @@ export async function onRequestGet(context) {
     settings, regions: p.regions, region: p.region, site,
     title: `파티룸 무료 입점 신청 — 계정 없이 3분 | ${settings.site_name}`,
     description: `${settings.site_name}에 파티룸을 무료로 올리세요. 계정 없이 입점 신청하면 운영팀이 확인하고 공간 초안까지 만들어 계정 시작 링크를 보내 드립니다. AI 비서로도 신청할 수 있습니다.`,
-    canonical: `${site}/host/apply`, bodyClass: 'pg-ai',
+    canonical: `${site}/host/apply`, og: { image: ogImage(site, PAGE_IMG.hostApply.img) }, bodyClass: 'pg-ai',
     jsonld: [bc.ld, faqJsonLd(faqs), { '@context': 'https://schema.org', '@type': 'WebPage', name: '파티룸 입점 신청', url: `${site}/host/apply`, potentialAction: { '@type': 'RegisterAction', name: '파티룸 입점 신청', target: { '@type': 'EntryPoint', urlTemplate: `${site}/api/v1/applications`, httpMethod: 'POST', contentType: 'application/json' } } }],
     body,
   }));

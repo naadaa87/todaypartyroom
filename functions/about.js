@@ -3,6 +3,7 @@ import { pageCtx, areaCounts } from '../lib/page.js';
 import { layout, breadcrumbs, faqHtml, faqJsonLd, orgJsonLd, hostCta } from '../lib/html.js';
 import { one } from '../lib/db.js';
 import { html, esc } from '../lib/util.js';
+import { PAGE_IMG, pageFigure, ogImage } from '../lib/media.js';
 
 export async function onRequestGet(context) {
   const p = await pageCtx(context);
@@ -21,6 +22,7 @@ export async function onRequestGet(context) {
     ${bc.html}
     <h1>누구나 올리고, 누구나 찾는 파티룸</h1>
     <p class="lead">${esc(settings.site_name)}은 파티룸을 운영하는 사람과 찾는 사람을 수수료 없이 바로 이어 주는 오픈 플랫폼이에요.</p>
+    ${pageFigure(PAGE_IMG.about.img, PAGE_IMG.about.alt)}
     <div class="facts"><div><b>${total}</b><span>공개된 파티룸</span></div><div><b>0원</b><span>등록비·수수료</span></div><div><b>${c.users}</b><span>회원</span></div><div><b>${c.posts}</b><span>커뮤니티 글</span></div></div>
     <h2>파티룸을 찾는 분께</h2>
     <ul class="checks"><li><b>오늘·내일 특가</b> — 비어 있는 시간을 호스트가 직접 할인해 올려요. <a href="/deals/today">오늘 특가</a>, <a href="/deals/tomorrow">내일 특가</a>에서 바로 볼 수 있어요.</li><li><b>조건 검색과 비교</b> — <a href="/spaces">지역·인원·예산·시설</a>로 좁히고, 찜한 공간을 나란히 비교해요.</li><li><b>파티룸 구해요</b> — <a href="/community/wanted">날짜·인원·예산</a>을 올리면 호스트가 먼저 제안해요.</li><li><b>예약 신청과 문의</b> — 공간 화면에서 호스트에게 바로 보내고, 답은 마이에서 확인해요.</li><li><b>파티 도구</b> — <a href="/tools">인당 비용 계산기와 준비 체크리스트</a>를 무료로 써요.</li></ul>
@@ -35,6 +37,6 @@ export async function onRequestGet(context) {
     settings, regions: p.regions, region: p.region, site,
     title: `서비스 소개 — 누구나 올리고 누구나 찾는 무료 파티룸 플랫폼 | ${settings.site_name}`,
     description: `${settings.site_name}은 누구나 무료로 파티룸을 올리고 찾는 오픈 플랫폼이에요. 등록비·수수료 0원, 오늘·내일 특가, 조건 검색, 파티룸 구해요, 커뮤니티까지.`,
-    canonical: `${site}/about`, jsonld: [bc.ld, orgJsonLd(settings, site), faqJsonLd(faqs), { '@context': 'https://schema.org', '@type': 'AboutPage', name: `${settings.site_name} 서비스 소개`, url: `${site}/about` }], body,
+    canonical: `${site}/about`, og: { image: ogImage(site, PAGE_IMG.about.img) }, jsonld: [bc.ld, orgJsonLd(settings, site), faqJsonLd(faqs), { '@context': 'https://schema.org', '@type': 'AboutPage', name: `${settings.site_name} 서비스 소개`, url: `${site}/about` }], body,
   }));
 }

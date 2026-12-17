@@ -6,6 +6,7 @@ import { descendantAreaIds } from '../../lib/db.js';
 import { html, esc, won } from '../../lib/util.js';
 import { listSummary } from '../../lib/seo.js';
 import { notFound } from '../[[path]].js';
+import { themeImg, pageFigure, ogImage } from '../../lib/media.js';
 
 export async function onRequestGet(context) {
   const p = await pageCtx(context);
@@ -29,6 +30,7 @@ export async function onRequestGet(context) {
   const body = `<section class="sec sec-top"><div class="wrap">${bc.html}
   <h1>${esc(theme.icon || '')} ${esc(theme.name)} 장소 추천 파티룸 <em>${spaces.length}곳</em> <small>${esc(scope)}</small></h1>
   <p class="lead">${esc(theme.description || '')} 비는 날은 할인가로, 나머지는 정가 요금표로 바로 비교하세요.</p>
+  ${pageFigure(themeImg(theme.slug), `${theme.name} 분위기`, 'th-cover')}
   ${themeChips(p.themes)}
   ${deals.length ? `${sectionTitle('지금 열린 특가')}${cardGrid(deals.map(c => dealCard(c, { regions })))}` : ''}
   ${listSummary(`${scope} ${theme.name}`, spaces)}
@@ -38,5 +40,5 @@ export async function onRequestGet(context) {
 <section class="sec"><div class="wrap">${sectionTitle('지역별로 보기')}${regionsChips(regions, counts, 16)}</div></section>
 <section class="sec"><div class="wrap">${faqHtml(faqs)}</div></section>
 ${hostCta(settings)}`;
-  return html(layout({ settings, regions, region, site, title: `${theme.name} 장소 추천 파티룸 ${spaces.length}곳 | 지역별 — ${settings.site_name}`, description: `${theme.name}에 맞는 파티룸을 지역·인원별로 모았어요. 오늘·내일 비는 곳은 할인가로.`, canonical: `${site}/theme/${theme.slug}`, jsonld: [bc.ld, faqJsonLd(faqs), { '@context': 'https://schema.org', '@type': 'ItemList', name: `${theme.name} 파티룸`, itemListElement: spaces.slice(0, 30).map((sp, i) => ({ '@type': 'ListItem', position: i + 1, url: `${site}/space/${sp.slug}`, name: sp.name })) }], body }));
+  return html(layout({ settings, regions, region, site, title: `${theme.name} 장소 추천 파티룸 ${spaces.length}곳 | 지역별 — ${settings.site_name}`, description: `${theme.name}에 맞는 파티룸을 지역·인원별로 모았어요. 오늘·내일 비는 곳은 할인가로.`, canonical: `${site}/theme/${theme.slug}`, og: { image: ogImage(site, themeImg(theme.slug)) }, jsonld: [bc.ld, faqJsonLd(faqs), { '@context': 'https://schema.org', '@type': 'ItemList', name: `${theme.name} 파티룸`, itemListElement: spaces.slice(0, 30).map((sp, i) => ({ '@type': 'ListItem', position: i + 1, url: `${site}/space/${sp.slug}`, name: sp.name })) }], body }));
 }
