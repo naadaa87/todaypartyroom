@@ -126,10 +126,14 @@ async function sitemap(context, name) {
     urls = [{ loc: `${site}/magazine`, freq: 'weekly', pri: '0.6' }, ...rows.map(r => ({ loc: `${site}/magazine/${r.slug}`, lastmod: (r.updated_at || '').slice(0, 10), freq: 'monthly', pri: '0.7' }))];
   } else if (name === 'sitemap-community.xml') {
     const rows = await all(p.db, `SELECT id, updated_at, created_at FROM posts WHERE status = 'ok' ORDER BY id DESC LIMIT 5000`);
-    urls = [{ loc: `${site}/community`, freq: 'hourly', pri: '0.7' }, ...BOARD_ORDER.map(b => ({ loc: `${site}/community/${b}`, freq: 'hourly', pri: '0.6' })), ...rows.map(r => ({ loc: `${site}/community/post/${r.id}`, lastmod: String(r.updated_at || r.created_at || '').slice(0, 10), freq: 'weekly', pri: '0.5' }))];
+    // 글이 없는 게시판은 페이지에 noindex 가 붙으므로 사이트맵에서도 뺀다 (제출한 주소에 noindex 가 섞이지 않게)
+    const boardCounts = new Map((await all(p.db, `SELECT board, COUNT(*) AS n FROM posts WHERE status = 'ok' GROUP BY board`)).map(r => [r.board, r.n]));
+    urls = [{ loc: `${site}/community`, freq: 'hourly', pri: '0.7' }, ...BOARD_ORDER.filter(b => boardCounts.get(b) > 0).map(b => ({ loc: `${site}/community/${b}`, freq: 'hourly', pri: '0.6' })), ...rows.map(r => ({ loc: `${site}/community/post/${r.id}`, lastmod: String(r.updated_at || r.created_at || '').slice(0, 10), freq: 'weekly', pri: '0.5' }))];
   } else if (name === 'sitemap-pages.xml') {
     urls = [['/spaces', 'daily', '0.9'], ['/ranking', 'daily', '0.5'], ['/tools', 'monthly', '0.6'], ['/faq', 'monthly', '0.6'], ['/about', 'monthly', '0.5'], ['/host', 'monthly', '0.7'], ['/host/apply', 'monthly', '0.7'], ['/host/guide', 'weekly', '0.7'], ['/partners', 'monthly', '0.5'], ['/for-ai', 'weekly', '0.6'], ['/help', 'monthly', '0.3']].map(([u, freq, pri]) => ({ loc: site + u, freq, pri }));
-    urls.push(...CAPACITIES.map(n => ({ loc: `${site}/capacity/${n}`, freq: 'daily', pri: '0.7' })));
+    // 공간이 기준보다 적은 인원별 페이지는 noindex 이므로 사이트맵에서 뺀다
+    const capOk = await Promise.all(CAPACITIES.map(async n => (await liveSpaces(p.db, { people: n, sort: 'popular', limit: 120 })).length >= p.settings.index_min_spaces));
+    urls.push(...CAPACITIES.filter((n, i) => capOk[i]).map(n => ({ loc: `${site}/capacity/${n}`, freq: 'daily', pri: '0.7' })));
   } else return new Response('not found', { status: 404 });
   return xml(`${xmlHead}<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${u.loc}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}<changefreq>${u.freq}</changefreq><priority>${u.pri}</priority></url>`).join('')}</urlset>`);
 }
