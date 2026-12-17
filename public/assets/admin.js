@@ -286,7 +286,7 @@
     shell(`<div class="c-title"><h1>설정</h1></div><div class="panel"><form class="form" data-form="settings">
       <h2>사이트</h2><div class="row">${F('site_name', '사이트 이름')}${F('site_tagline', '한 줄 슬로건')}</div><div class="row">${F('company_name', '회사명')}${F('contact_email', '문의 이메일')}</div>${F('company_info', '사업자 정보(푸터)')}${F('contact_kakao', '카카오톡 채널 링크')}
       <h2>도메인·검색 등록</h2><div class="row">${F('primary_host', '대표 도메인', '예: partyroom.life — 이 주소로 처음 접속되는 순간부터 다른 주소(pages.dev 등)는 자동으로 여기로 넘깁니다.')}<label>대표 도메인으로 넘기기<select name="domain_live"><option value="1" ${s.domain_live === '1' ? 'selected' : ''}>켜짐 (다른 주소 → 대표 도메인)</option><option value="" ${s.domain_live === '1' ? '' : 'selected'}>꺼짐 (도메인 연결 전)</option></select><span class="mini">도메인에 문제가 생기면 잠시 꺼 두세요.</span></label></div>
-      <div class="row3">${F('verify_naver', '네이버 서치어드바이저 확인 코드', 'HTML 태그의 content 값만')}${F('verify_google', '구글 서치 콘솔 확인 코드', 'HTML 태그의 content 값만')}${F('ga4_id', '구글 애널리틱스 측정 ID', 'G-로 시작 (선택)')}</div>
+      <div class="row3">${F('verify_naver', '네이버 서치어드바이저 확인 코드', 'HTML 태그의 content 값만')}${F('verify_google', '구글 서치 콘솔 확인 코드', 'HTML 태그의 content 값만')}${F('verify_bing', '빙 웹마스터 확인 코드', 'msvalidate.01 태그의 content 값만')}${F('verify_daum', '다음 웹마스터도구 robots.txt 줄', '예: #DaumWebMasterTool:... 한 줄 그대로')}${F('ga4_id', '구글 애널리틱스 측정 ID', 'G-로 시작 (선택)')}</div>
       <h2>첫 화면 배너</h2>${F('hero_spaces', '배너에 쓸 공간과 사진 번호', '쉼표로 구분, 최대 5개. 예: sinchon-restel#1, sinchon-urbanholy#3 (#숫자는 공간 사진 순서, 생략하면 1번). 비워 두면 최근 공간 사진을 씁니다.')}
       <h2>호스트</h2><div class="row">${F('host_fee_text', '요금 안내 문구')}${F('index_min_spaces', '지역 화면을 검색에 올릴 최소 공간 수')}</div>
       <h2>특가</h2><div class="row">${F('deal_cutoff_minutes', '특가 종료 여유(이용 시작 N분 전)')}</div>
