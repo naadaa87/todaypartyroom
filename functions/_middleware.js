@@ -1,7 +1,8 @@
 // 전역 미들웨어: 오류 처리, 보안 헤더, DB 바인딩 확인, 배포 후 DB 자동 업데이트, 자동 운영 주기 실행
 import { ensureSchema } from '../lib/migrate.js';
 import { maybeRunAutomation } from '../lib/automation.js';
-import { canonicalRedirect } from '../lib/seo.js';
+import { canonicalRedirect, maybeBulkIndexNow } from '../lib/seo.js';
+import { allSitemapUrls } from './[[path]].js';
 import { discovery, linkHeader } from '../lib/discovery.js';
 export async function onRequest(context) {
   const { env, request } = context;
@@ -20,6 +21,7 @@ export async function onRequest(context) {
     if (found) return found;
     const res = await context.next();
     if (context.waitUntil && !url.pathname.startsWith('/assets/')) context.waitUntil(maybeRunAutomation(env));
+    if (context.waitUntil && request.method === 'GET' && (res.headers.get('content-type') || '').includes('text/html')) context.waitUntil(maybeBulkIndexNow(env, (site) => allSitemapUrls(context, site)));
     const h = new Headers(res.headers);
     h.set('x-content-type-options', 'nosniff');
     h.set('referrer-policy', 'strict-origin-when-cross-origin');

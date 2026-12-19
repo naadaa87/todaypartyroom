@@ -191,7 +191,8 @@ ${hostCta(settings)}`;
 
   return html(layout({
     settings, regions, region, site, nav: 'home', extraHead: playHead,
-    title: `${settings.site_name} — ${settings.site_tagline}`,
+    title: `${settings.site_name} — 파티룸 대여·예약, 오늘 비는 파티룸 특가`,
+    alternates: [['ko', `${site}/`], ['en', `${site}/en`], ['x-default', `${site}/`]],
     description: `누구나 무료로 파티룸을 올리고 찾는 오픈 플랫폼. ${totalLive ? `${scopeName} 파티룸 ${totalLive}곳, ` : ''}오늘·내일 비는 파티룸 특가와 타임딜을 지역·인원·예산별로 비교하고, 후기와 파티 꿀팁까지 한곳에서 확인하세요.`,
     keywords: '파티룸, 파티룸 대여, 파티룸 예약, 당일 파티룸, 오늘 파티룸, 파티룸 특가, 생일파티 장소, 브라이덜샤워, 송년회 장소, 모임 공간',
     canonical: `${site}/`,

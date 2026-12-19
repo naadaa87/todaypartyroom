@@ -1,7 +1,7 @@
 // 공개 REST API v1 — AI 비서·에이전트·외부 서비스용 (인증 없이 조회, 신청은 동의 필수)
 // 문서: /openapi.json, 안내: /for-ai
 import { getSettings } from '../../../lib/db.js';
-import { canonicalSite } from '../../../lib/seo.js';
+import { canonicalSite, indexNowStatus } from '../../../lib/seo.js';
 import { HttpError } from '../../../lib/auth.js';
 import { readBody } from '../../../lib/util.js';
 import { bump } from '../../../lib/kpi.js';
@@ -18,6 +18,7 @@ const R = {
     deals: 'GET /api/v1/deals?day=today|tomorrow|week&region=&people=&max_price=', regions: 'GET /api/v1/regions', themes: 'GET /api/v1/themes', guides: 'GET /api/v1/guides',
     host_onboarding: 'GET /api/v1/host-onboarding', applications: 'POST /api/v1/applications', application_status: 'GET /api/v1/applications/{id}?last4=', partnerships: 'POST /api/v1/partnerships', booking_requests: 'POST /api/v1/booking-requests',
   }, links: agentLinks(c.site) }, 200, { 'cache-control': 'public, max-age=3600' }),
+  'GET index-status': async (c) => out({ ok: true, indexnow: await indexNowStatus(c.db) }, 200, { 'cache-control': 'no-store' }),
   'GET platform': async (c) => out({ ok: true, ...(await platformInfo(c.db, c.site, c.settings)) }, 200, { 'cache-control': 'public, max-age=600' }),
   'GET host-onboarding': async (c) => out({ ok: true, ...onboardingGuide(c.site, c.settings) }, 200, { 'cache-control': 'public, max-age=3600' }),
   'GET spaces': async (c) => out({ ok: true, ...(await searchSpaces(c.db, c.site, q(c.url))) }, 200, { 'cache-control': 'public, max-age=120' }),

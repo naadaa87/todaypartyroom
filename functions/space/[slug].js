@@ -1,4 +1,5 @@
 // 공간 상세: /space/{slug}
+import { isSampleSpace } from '../../lib/seo.js';
 import { pageCtx, LIVE_SQL, LIVE_PARAMS } from '../../lib/page.js';
 import { loadDeals, tick, TYPE_LABEL, TYPE_LONG, slotBasePrice } from '../../lib/deals.js';
 import { layout, faqHtml, faqJsonLd, dealCard, cardGrid, sectionTitle, breadcrumbs, badge, priceBlock, countdown, photosOf, amenitiesOf, slotLabel, rail, rowHead } from '../../lib/html.js';
@@ -206,7 +207,7 @@ ${nearby.length ? `<section class="sec sf-row"><div class="wrap">${rowHead(`${es
     title: `${s.name} — ${region ? region.name + ' ' : ''}파티룸 요금·예약 | ${s.capacity_std}~${s.capacity_max}명 | ${settings.site_name}`,
     keywords: `${s.name}, ${region ? region.name + ' 파티룸, ' : ''}파티룸 대여, ${s.capacity_max}명 파티룸, ${amen.slice(0, 5).join(', ')}`,
     description: `${region ? region.name + ' ' : ''}${s.name}. ${slots.map(sl => `${sl.name} ${won(sl.price_weekday)}~`).join(', ')}. ${dealSummary}. 편의시설·요금·위치 안내.`,
-    canonical: `${site}/space/${s.slug}`, noindex: preview,
+    canonical: `${site}/space/${s.slug}`, noindex: preview || isSampleSpace(s),
     og: { image: photos[0].startsWith('http') ? photos[0] : (photos[0].startsWith('/assets') ? `${site}/assets/og-default.png` : site + photos[0]) },
     jsonld: [bc.ld, jsonld, faqJsonLd(faqs)], body,
   }));

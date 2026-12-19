@@ -23,8 +23,16 @@ export function renderBody(text) {
 export async function onRequestGet(context) {
   const p = await pageCtx(context);
   const { settings, regions, site } = p;
-  const a = await one(p.db, 'SELECT * FROM articles WHERE slug = ? AND published = 1', [decodeURIComponent(context.params.slug || '')]);
+  const raw = decodeURIComponent(context.params.slug || '');
+  const wantMd = raw.endsWith('.md') || (context.request.headers.get('accept') || '').startsWith('text/markdown');
+  const a = await one(p.db, 'SELECT * FROM articles WHERE slug = ? AND published = 1', [raw.replace(/\.md$/, '')]);
   if (!a) return notFound(p);
+  if (wantMd) {
+    // AI·답변 엔진용 마크다운 판 (본문은 원래 마크다운 형식)
+    const fq = parseJSON(a.faq_json, []);
+    const md = [`# ${a.title}`, '', `> ${a.summary || ''}`, '', `출처: ${settings.site_name} — ${site}/magazine/${a.slug}`, `수정일: ${(a.updated_at || '').slice(0, 10)}`, '', String(a.body || '').replace(/\]\(\//g, `](${site}/`), '', ...(fq.length ? ['## 자주 묻는 질문', '', ...fq.flatMap(f => [`### ${f.q}`, '', f.a, ''])] : [])].join('\n');
+    return new Response(md, { headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-robots-tag': 'noindex', link: `<${site}/magazine/${a.slug}>; rel="canonical"`, vary: 'accept' } });
+  }
   const region = a.region_id ? regions.byId.get(a.region_id) : null;
   const deals = region ? await loadDeals(p.env, settings, { areaIds: [region.id], dateFilter: 'upcoming', limit: 6 }) : [];
   const faqs = parseJSON(a.faq_json, []);
@@ -42,5 +50,5 @@ export async function onRequestGet(context) {
   ${deals.length ? `<section class="sec"><div class="wrap">${sectionTitle(`${esc(region.name)} 지금 열린 딜`)}${cardGrid(deals.map(c => dealCard(c, { regions })))}</div></section>` : ''}
   ${more.length ? `<section class="sec"><div class="wrap narrow">${sectionTitle('이어서 읽기')}<div class="art-list">${more.map(m => `<a class="art has-pic" href="/magazine/${esc(m.slug)}"><span class="art-pic">${brandImg(articleImg(m.slug, m.category), '', { size: 's' })}</span><b>${esc(m.title)}</b><span>${esc(m.summary)}</span></a>`).join('')}</div></div></section>` : ''}
   ${hostCta(settings)}`;
-  return html(layout({ settings, regions, region: p.region, site, nav: a.category === 'host' ? 'host' : 'magazine', keywords: a.category === 'host' ? `${a.title.split(/[:,]/)[0]}, ${MENU_KEYWORDS['/host/guide']}` : undefined, og: { type: 'article', image: ogImage(site, articleImg(a.slug, a.category)) }, title: `${a.title} — ${settings.site_name}`, description: a.summary || a.title, canonical: `${site}/magazine/${a.slug}`, jsonld: [bc.ld, { '@context': 'https://schema.org', '@type': 'Article', headline: a.title, image: ogImage(site, articleImg(a.slug, a.category)), description: a.summary, inLanguage: 'ko-KR', mainEntityOfPage: `${site}/magazine/${a.slug}`, datePublished: String(a.created_at || '').replace(' ', 'T') + '+00:00', dateModified: String(a.updated_at || '').replace(' ', 'T') + '+00:00', author: { '@type': 'Organization', name: settings.site_name, url: site }, publisher: { '@type': 'Organization', name: settings.site_name, url: site } }, ...(faqs.length ? [faqJsonLd(faqs)] : [])], body }));
+  return html(layout({ settings, regions, region: p.region, site, nav: a.category === 'host' ? 'host' : 'magazine', keywords: a.category === 'host' ? `${a.title.split(/[:,]/)[0]}, ${MENU_KEYWORDS['/host/guide']}` : undefined, og: { type: 'article', image: ogImage(site, articleImg(a.slug, a.category)) }, title: `${a.title} — ${settings.site_name}`, description: a.summary || a.title, canonical: `${site}/magazine/${a.slug}`, extraHead: `<link rel="alternate" type="text/markdown" href="${site}/magazine/${a.slug}.md">`, jsonld: [bc.ld, { '@context': 'https://schema.org', '@type': 'Article', headline: a.title, image: ogImage(site, articleImg(a.slug, a.category)), description: a.summary, inLanguage: 'ko-KR', mainEntityOfPage: `${site}/magazine/${a.slug}`, datePublished: String(a.created_at || '').replace(' ', 'T') + '+00:00', dateModified: String(a.updated_at || '').replace(' ', 'T') + '+00:00', author: { '@type': 'Organization', name: `${settings.site_name} 편집팀`, url: `${site}/about` }, publisher: { '@type': 'Organization', '@id': `${site}/#org`, name: settings.site_name, url: site, logo: { '@type': 'ImageObject', url: `${site}/assets/og-default.png` } }, articleSection: CAT[a.category] || '가이드', wordCount: String(a.body || '').split(/\s+/).filter(Boolean).length }, ...(faqs.length ? [faqJsonLd(faqs)] : [])], body }));
 }
