@@ -6,6 +6,7 @@
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const won = n => Number(n || 0).toLocaleString('ko-KR') + '원';
+  const fmtPhone = p => { const d = String(p || '').replace(/\D/g, ''); return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : String(p || ''); };
   const KST = 9 * 3600 * 1000; const nowKST = () => new Date(Date.now() + KST);
   const fmtD = d => d.toISOString().slice(0, 10); const today = () => fmtD(nowKST());
   const addDays = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return fmtD(d); };
@@ -28,7 +29,8 @@
     const hash = location.hash.replace(/^#/, '') || 'home';
     const [name, id, tab] = hash.split('/');
     if (name === 'start') return renderStart(id || '');
-    if (!S.host && !['login', 'signup'].includes(name)) { location.hash = 'login'; return; }
+    if (!S.host && !['login', 'signup', 'forgot'].includes(name)) { location.hash = 'login'; return; }
+    if (name === 'forgot') return renderForgot();
     if (name === 'login') return renderAuth('login');
     if (name === 'signup') return renderAuth('signup');
     if (name === 'new') return renderQuick(0, 'basic');
@@ -40,6 +42,7 @@
     return renderHome();
   }
   window.addEventListener('hashchange', route);
+  document.addEventListener('change', e => { const t = e.target.closest('[data-pw-show]'); if (!t) return; const f = t.closest('form'); $$('input[name=password]', f).forEach(i => { i.type = t.checked ? 'text' : 'password'; }); });
 
   function shell(inner, title = '') {
     app.innerHTML = `<header class="c-hdr"><div class="c-hdr-in"><a class="logo" href="#home"><span class="logo-t">오늘의파티룸</span><span class="logo-dot"></span></a><span class="pill pt">호스트센터</span><div class="who">${S.host ? `<a href="#inbox" class="inbox-link">응대함${S.inbox && S.inbox.total ? `<em>${S.inbox.total}</em>` : ''}</a><span>${h(S.host.name)}</span><a href="#ai">AI 연결</a><a href="#account">계정</a><button type="button" data-act="logout">로그아웃</button>` : ''}<a href="/" target="_blank">사이트 보기</a></div></div></header><div class="c-wrap">${inner}</div>`;
@@ -54,11 +57,19 @@
       ${login ? '' : `<label>이름 또는 상호<input name="name" required maxlength="60" autocomplete="organization" placeholder="예: 김호스트 또는 루프탑스튜디오"></label>`}
       <label>이메일<input name="email" type="email" required autocomplete="email"></label>
       <label>비밀번호<input name="password" type="password" required minlength="8" autocomplete="${login ? 'current-password' : 'new-password'}" placeholder="8자 이상"></label>
+      <label class="inline pw-show"><input type="checkbox" data-pw-show> <span>비밀번호 보기</span></label>
       ${login ? '' : `<label>휴대폰 번호<input name="phone" type="tel" inputmode="numeric" required placeholder="01012345678"></label>
       <p class="hint">사업자 정보는 나중에 계정 화면에서 넣어도 돼요. 휴대폰 번호는 예약 문의를 받는 번호로 쓸 수 있어요.</p>
       <label class="inline"><input type="checkbox" name="agree" required> <span><a href="/terms" target="_blank">이용약관</a>과 <a href="/privacy" target="_blank">개인정보처리방침</a>에 동의합니다</span></label>`}
       <p class="msg"></p><button class="btn btn-p btn-lg" type="submit">${login ? '로그인' : '가입하고 시작하기'}</button></form>
-    <p class="switch">${login ? '아직 계정이 없나요? <a href="#signup">가입하기</a>' : '이미 계정이 있나요? <a href="#login">로그인</a>'}</p></div>`, login ? '로그인' : '가입');
+    <p class="switch">${login ? '아직 계정이 없나요? <a href="#signup">가입하기</a><br><a href="#forgot">비밀번호를 잊으셨나요?</a>' : '이미 계정이 있나요? <a href="#login">로그인</a>'}</p></div>`, login ? '로그인' : '가입');
+  }
+  function renderForgot() {
+    const help = [CFG.contactKakao ? `<a href="${h(CFG.contactKakao)}" target="_blank" rel="noopener">카카오톡 문의</a>` : '', CFG.contactEmail && !/example\.com$/.test(CFG.contactEmail) ? `<a href="mailto:${h(CFG.contactEmail)}">${h(CFG.contactEmail)}</a>` : '', '<a href="/help" target="_blank">1:1 문의</a>'].filter(Boolean).join(' · ');
+    shell(`<div class="auth-box"><h1>비밀번호 재설정</h1><p class="muted">가입할 때 쓴 이메일과 휴대폰 번호를 넣어 주세요. 운영팀이 확인한 뒤 가입하신 휴대폰으로 <b>비밀번호를 새로 정하는 링크</b>를 보내 드려요. 보통 하루 안에 보내 드려요.</p>
+    <form class="form" data-form="forgot"><label>이메일<input name="email" type="email" required autocomplete="email"></label><label>휴대폰 번호<input name="phone" type="tel" inputmode="numeric" required placeholder="01012345678"></label>
+    <p class="msg"></p><button class="btn btn-p btn-lg" type="submit">재설정 링크 요청하기</button></form>
+    <p class="switch">급하면 ${help}로 알려 주세요.<br><a href="#login">로그인으로 돌아가기</a></p></div>`, '비밀번호 재설정');
   }
 
   /* ---------- 홈 ---------- */
@@ -162,14 +173,14 @@
   function qBasic(sp, q) {
     const s = sp || { name: '', address: '', address_detail: '', capacity_max: '', amenities: [], theme_ids: [] };
     return `<div class="panel qk"><form class="form" data-qk="basic">
-      <label>공간 이름 <span class="mini req">필수</span><input name="name" value="${h(s.name)}" required maxlength="60" placeholder="예: 홍대 루프탑 파티룸"></label>
-      <label>주소 <span class="mini req">필수</span><div class="qk-addr"><input name="address" value="${h(s.address)}" required placeholder="주소 찾기를 눌러 주세요" autocomplete="street-address"><button type="button" class="btn btn-o" data-addr-search>주소 찾기</button></div></label>
+      <label><span class="lb">공간 이름 <span class="mini req">필수</span></span><input name="name" value="${h(s.name)}" required maxlength="60" placeholder="예: 홍대 루프탑 파티룸"></label>
+      <label><span class="lb">주소 <span class="mini req">필수</span></span><div class="qk-addr"><input name="address" value="${h(s.address)}" required placeholder="주소 찾기를 눌러 주세요" autocomplete="street-address"><button type="button" class="btn btn-o" data-addr-search>주소 찾기</button></div></label>
       <input type="hidden" name="sido"><input type="hidden" name="sigungu"><input type="hidden" name="bname">
       <div class="qk-region" data-region>${sp && q.region ? `<p class="hint">지역: <b>${h((q.region.gu ? q.region.gu + ' ' : '') + q.region.name)}</b> <button type="button" class="linkbtn" data-region-change>바꾸기</button></p><input type="hidden" name="region_id" value="${sp.region_id}">` : '<p class="hint">주소를 넣으면 손님이 찾는 지역(상권)을 자동으로 골라 드려요.</p>'}</div>
-      <label>상세 주소 <span class="mini">선택 · 예약 확정 후 손님에게만 안내해요</span><input name="address_detail" value="${h(s.address_detail || '')}" placeholder="예: 3층 301호"></label>
-      <label>최대 인원 <span class="mini req">필수</span><input name="capacity_max" type="number" min="1" max="1000" inputmode="numeric" value="${h(s.capacity_max || '')}" required placeholder="예: 12" class="w-s"></label>
-      <label>편의시설 <span class="mini">해당하는 것만 눌러 주세요</span>${chips('amenities', (q.amenities || []).map(a => [a, a]), s.amenities || [])}</label>
-      <label>잘 어울리는 모임 <span class="mini">최대 6개 · 손님이 테마로 찾을 때 보여요</span>${chips('theme_ids', (q.themes || []).map(t => [String(t.id), `${t.icon || ''} ${t.name}`]), (s.theme_ids || []).map(String), 6)}</label>
+      <label><span class="lb">상세 주소 <span class="mini">선택 · 예약 확정 후 손님에게만 안내해요</span></span><input name="address_detail" value="${h(s.address_detail || '')}" placeholder="예: 3층 301호"></label>
+      <label><span class="lb">최대 인원 <span class="mini req">필수</span></span><input name="capacity_max" type="number" min="1" max="1000" inputmode="numeric" value="${h(s.capacity_max || '')}" required placeholder="예: 12" class="w-s"></label>
+      <label><span class="lb">편의시설 <span class="mini">해당하는 것만 눌러 주세요</span></span>${chips('amenities', (q.amenities || []).map(a => [a, a]), s.amenities || [])}</label>
+      <label><span class="lb">잘 어울리는 모임 <span class="mini">최대 6개 · 손님이 테마로 찾을 때 보여요</span></span>${chips('theme_ids', (q.themes || []).map(t => [String(t.id), `${t.icon || ''} ${t.name}`]), (s.theme_ids || []).map(String), 6)}</label>
       <p class="msg"></p><div class="actions"><button class="btn btn-p btn-lg" type="submit">저장하고 다음 ›</button></div></form></div>
       <p class="qk-help">직접 입력하기 번거로우면 <a href="/host/apply" target="_blank">입점 신청</a>만 남겨도 운영팀이 초안을 만들어 드려요.</p>`;
   }
@@ -200,6 +211,7 @@
       const o = fd2obj(f); const msg = $('.msg', f), btn = $('button[type=submit]', f);
       if (!f.querySelector('[name=region_id]')) { await suggestRegion(f); if (!f.querySelector('[name=region_id]:checked, input[type=hidden][name=region_id]')) { msg.textContent = '지역을 골라 주세요.'; return; } }
       const pick = f.querySelector('[name=region_id]:checked') || f.querySelector('input[type=hidden][name=region_id]');
+      if (!pick) { msg.textContent = '손님이 찾는 지역을 하나 골라 주세요. 가장 가까운 곳이면 돼요.'; $('[data-region]', f).scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
       btn.disabled = true; msg.textContent = '';
       try {
         const r = await api('/api/host/quick', { method: 'POST', body: { step: 'basic', space_id: sp ? sp.id : 0, name: o.name, address: o.address, address_detail: o.address_detail, sido: o.sido, sigungu: o.sigungu, bname: o.bname, region_id: pick ? pick.value : '', region_new_name: o.region_new_name || '', capacity_max: o.capacity_max, amenities: arr(o.amenities), theme_ids: arr(o.theme_ids).map(Number) } });
@@ -216,34 +228,41 @@
       <div class="tip">잘 나오는 사진 순서: 전체가 보이는 넓은 사진 → 파티 세팅 → 편의시설(노래방·빔·주방) → 화장실·입구. 밝은 낮에 가로로 찍은 사진이 가장 좋아요.</div>
       <p class="msg"></p><div class="actions"><a class="btn btn-o" href="#quick/${sp.id}/basic">‹ 이전</a><button type="button" class="btn btn-p btn-lg" data-next ${ph.length >= 3 ? '' : 'disabled'}>다음 ›</button></div></div>`;
   }
+  const isPic = f => /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp|gif)$/i.test(f.name || '');
+  const OK_TYPE = /^image\/(jpeg|png|webp|gif)$/;
+  // 큰 사진은 2000px JPEG로 줄이고, 아이폰 HEIC처럼 서버가 못 받는 형식은 JPEG로 바꿉니다.
   async function shrink(file) {
-    if (!/^image\//.test(file.type) || (file.size < 1.5e6 && /jpe?g|webp/.test(file.type))) return file;
+    if (OK_TYPE.test(file.type) && file.size < 1.5e6) return file;
     try {
       const bmp = await createImageBitmap(file);
       const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
       const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
       c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
       const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
-      return blob ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
-    } catch { return file; }
+      if (blob) return new File([blob], (file.name || 'photo').replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+    } catch { }
+    if (!OK_TYPE.test(file.type)) throw new Error('이 사진 형식(HEIC 등)은 이 브라우저에서 바꿀 수 없어요. 휴대폰에서 바로 올리거나 JPG로 저장해 올려 주세요.');
+    if (file.size > 8e6) throw new Error('사진이 너무 커요(8MB 초과). 휴대폰에서 바로 올리면 자동으로 줄여 드려요.');
+    return file;
   }
+  async function uploadOne(file) { const fd = new FormData(); fd.append('file', await shrink(file)); const r = await api('/api/upload', { method: 'POST', body: fd }); return r.url; }
   async function savePhotos(sp, photos) { const r = await api('/api/host/quick', { method: 'POST', body: { step: 'photos', space_id: sp.id, photos } }); S.q.space = r.space; return r.space.photos; }
   function bindQPhotos(sp) {
     const drop = $('[data-drop]'), input = $('[data-files]'), msg = $('.qk .msg');
     let photos = [...(sp.photos || [])];
     const redraw = () => renderQuick(sp.id, 'photos');
     const upload = async (files) => {
-      files = [...files].filter(f => /^image\//.test(f.type)).slice(0, 30 - photos.length);
+      files = [...files].filter(isPic).slice(0, 30 - photos.length);
       if (!files.length) { toast('사진 파일을 골라 주세요.'); return; }
       const grid = $('[data-qphotos]');
       const tiles = files.map(() => { const d = document.createElement('div'); d.className = 'photo uploading'; d.innerHTML = '<span>올리는 중…</span>'; grid.appendChild(d); return d; });
       let ok = 0;
       for (let i = 0; i < files.length; i++) {
-        try { const fd = new FormData(); fd.append('file', await shrink(files[i])); const r = await api('/api/upload', { method: 'POST', body: fd }); photos.push(r.url); ok++; tiles[i].innerHTML = `<img src="${h(r.url)}" alt="">`; tiles[i].classList.remove('uploading'); }
+        try { tiles[i].innerHTML = `<span>올리는 중… ${i + 1}/${files.length}</span>`; const url = await uploadOne(files[i]); photos.push(url); ok++; tiles[i].innerHTML = `<img src="${h(url)}" alt="">`; tiles[i].classList.remove('uploading'); }
         catch (e) { tiles[i].innerHTML = `<span>${h(e.message)}</span>`; tiles[i].classList.add('broken'); }
       }
       try { await savePhotos(sp, photos); } catch (e) { msg.textContent = e.message; }
-      toast(`${ok}장을 올렸어요.`); redraw();
+      toast(ok === files.length ? `${ok}장을 올렸어요.` : `${ok}장을 올렸고 ${files.length - ok}장은 못 올렸어요. 사진 칸의 안내를 확인해 주세요.`); if (ok) redraw();
     };
     drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
     drop.addEventListener('dragleave', () => drop.classList.remove('over'));
@@ -257,8 +276,8 @@
     return `<div class="qk-slot" data-qslot><input type="hidden" name="id" value="${h(x.id || '')}"><input type="hidden" name="kind" value="${x.kind || (hourly ? 'hourly' : 'package')}">
       <label>이름<input name="name" value="${h(x.name || '')}" placeholder="낮타임"></label>
       <label>시작<input name="start_time" type="time" value="${h(x.start_time || '12:00')}"></label><label>끝<input name="end_time" type="time" value="${h(x.end_time || '18:00')}"></label>
-      <label>${hourly || x.kind === 'hourly' ? '평일 1시간' : '평일 요금'}<input name="price_weekday" inputmode="numeric" value="${x.price_weekday || ''}" placeholder="예: 80000"></label>
-      <label>${hourly || x.kind === 'hourly' ? '주말 1시간' : '주말 요금(금·토·일)'}<input name="price_weekend" inputmode="numeric" value="${x.price_weekend || ''}" placeholder="예: 120000"></label>
+      <label>${hourly || x.kind === 'hourly' ? '평일 1시간' : '평일 요금'}<input name="price_weekday" inputmode="numeric" value="${x.price_weekday || ''}" placeholder="예: 80000 또는 8만"></label>
+      <label>${hourly || x.kind === 'hourly' ? '주말 1시간' : '주말 요금(금·토·일)'}<input name="price_weekend" inputmode="numeric" value="${x.price_weekend || ''}" placeholder="예: 120000 또는 12만"></label>
       <button type="button" class="linkbtn" data-qslot-del aria-label="이 시간대 삭제">삭제</button></div>`;
   }
   function qPrice(sp, q) {
@@ -269,10 +288,10 @@
       <div class="qk-preset">${[['two', '낮·밤 2타임', '가장 흔한 방식'], ['allday', '하루 1타임', '대관형'], ['hourly', '시간제', '1시간 단위']].map(([k, l, d]) => `<button type="button" class="${cur === k ? 'on' : ''}" data-preset="${k}"><b>${l}</b><span>${d}</span></button>`).join('')}</div>
       <div data-qslots>${slots.map(x => qSlotRow(x)).join('')}</div>
       <button type="button" class="btn btn-o" data-qslot-add>+ 시간대 추가</button>
-      <div class="row"><label>기본 요금에 포함된 인원<input name="base_people" type="number" min="1" value="${sp.slots && sp.slots[0] ? sp.slots[0].base_people : Math.min(4, sp.capacity_max || 4)}" class="w-s"></label><label>추가 1인 요금 <span class="mini">선택</span><input name="extra_fee" inputmode="numeric" value="${sp.slots && sp.slots[0] && sp.slots[0].extra_fee ? sp.slots[0].extra_fee : ''}" placeholder="예: 10000" class="w-s"></label></div>
+      <div class="row"><label>기본 요금에 포함된 인원<input name="base_people" type="number" min="1" value="${sp.slots && sp.slots[0] ? sp.slots[0].base_people : Math.min(4, sp.capacity_max || 4)}" class="w-s"></label><label><span class="lb">추가 1인 요금 <span class="mini">선택</span></span><input name="extra_fee" inputmode="numeric" value="${sp.slots && sp.slots[0] && sp.slots[0].extra_fee ? sp.slots[0].extra_fee : ''}" placeholder="예: 10000" class="w-s"></label></div>
       <h2>예약 받는 곳 <span class="mini">하나만 있어도 돼요</span></h2>
-      <label class="inline qk-phone"><input type="checkbox" name="use_phone" value="1" ${!sp.booking_tel || sp.booking_tel === q.host_phone ? 'checked' : ''}> <span>내 휴대폰 <b>${h(q.host_phone || '')}</b>으로 전화·문자 예약 받기</span></label>
-      <div class="row"><label>예약 링크 <span class="mini">선택 · 네이버 예약, 스페이스클라우드, 자체 사이트 등</span><input name="booking_url" type="url" value="${h(sp.booking_url || '')}" placeholder="https://"></label><label>카카오톡 채널 <span class="mini">선택</span><input name="booking_kakao" type="url" value="${h(sp.booking_kakao || '')}" placeholder="https://pf.kakao.com/…"></label></div>
+      <label class="inline qk-phone"><input type="checkbox" name="use_phone" value="1" ${!sp.booking_tel || sp.booking_tel === q.host_phone ? 'checked' : ''}> <span>내 휴대폰 <b>${h(fmtPhone(q.host_phone))}</b>으로 전화·문자 예약 받기</span></label>
+      <div class="row"><label><span class="lb">예약 링크 <span class="mini">선택 · 네이버 예약, 스페이스클라우드, 자체 사이트 등</span></span><input name="booking_url" type="url" value="${h(sp.booking_url || '')}" placeholder="https://"></label><label><span class="lb">카카오톡 채널 <span class="mini">선택</span></span><input name="booking_kakao" type="url" value="${h(sp.booking_kakao || '')}" placeholder="https://pf.kakao.com/…"></label></div>
       <p class="hint">오늘의파티룸 안의 <b>예약 신청</b>은 따로 설정하지 않아도 함께 받아요. 들어오면 호스트센터 응대함과 알림으로 알려 드려요.</p>
       <p class="msg"></p><div class="actions"><a class="btn btn-o" href="#quick/${sp.id}/photos">‹ 이전</a><button class="btn btn-p btn-lg" type="submit">저장하고 다음 ›</button></div></form></div>`;
   }
@@ -302,10 +321,10 @@
     return `<div class="qk-two"><div class="panel qk"><form class="form" data-qk="finish">
       <h2>소개 글 <span class="mini">${isDraft ? '입력한 내용으로 초안을 써 두었어요. 고쳐 쓰면 더 좋아요' : ''}</span></h2>
       <label>한 줄 소개<input name="intro" maxlength="120" value="${h(sp.intro || d.intro || '')}"></label>
-      <label>공간 소개 <span class="mini" data-cnt></span><textarea name="description" rows="8">${h(sp.description || d.description || '')}</textarea></label>
+      <label><span class="lb">공간 소개 <span class="mini" data-cnt></span></span><textarea name="description" rows="8">${h(sp.description || d.description || '')}</textarea></label>
       <details class="qk-more" ${sp.rules || sp.refund_policy ? 'open' : ''}><summary>이용 규칙·환불 규정 <span class="mini">선택</span></summary>
-        <label>이용 규칙 <button type="button" class="linkbtn" data-tpl="rules">기본 문구 넣기</button><textarea name="rules" rows="4">${h(sp.rules || '')}</textarea></label>
-        <label>환불 규정 <button type="button" class="linkbtn" data-tpl="refund_policy">기본 문구 넣기</button><textarea name="refund_policy" rows="4">${h(sp.refund_policy || '')}</textarea></label></details>
+        <label><span class="lb">이용 규칙 <button type="button" class="linkbtn" data-tpl="rules">기본 문구 넣기</button></span><textarea name="rules" rows="4">${h(sp.rules || '')}</textarea></label>
+        <label><span class="lb">환불 규정 <button type="button" class="linkbtn" data-tpl="refund_policy">기본 문구 넣기</button></span><textarea name="refund_policy" rows="4">${h(sp.refund_policy || '')}</textarea></label></details>
       <div data-issues>${(q.issues || []).filter(x => !/한 줄 소개|공간 소개/.test(x)).length ? `<div class="tip warn"><b>아직 채울 것</b><ul>${q.issues.filter(x => !/한 줄 소개|공간 소개/.test(x)).map(x => `<li>${h(x)}</li>`).join('')}</ul></div>` : ''}</div>
       <p class="msg"></p><div class="actions"><a class="btn btn-o" href="#quick/${sp.id}/price">‹ 이전</a><button type="button" class="btn btn-o" data-save>임시 저장</button><button class="btn btn-p btn-lg" type="submit">검수 요청하기</button></div>
       <p class="hint">검수는 보통 하루 안에 끝나요. 실제 운영 중인 공간인지, 사진·요금이 맞는지만 확인합니다.</p></form></div>
@@ -332,7 +351,7 @@
     f.addEventListener('submit', e => { e.preventDefault(); send(true); });
   }
   function qDone(sp) {
-    return `<div class="panel qk qk-done"><h2>검수 요청을 보냈어요</h2><p><b>${h(sp.name)}</b> 검수는 보통 하루 안에 끝나요. 결과는 호스트센터와 알림으로 알려 드려요.</p>
+    return `<div class="panel qk qk-done"><h2>검수 요청을 보냈어요</h2><p><b>${h(sp.name)}</b> 검수는 보통 하루 안에 끝나요. 결과는 호스트센터에 로그인하면 바로 보여요. 보완할 점이 있으면 메모로 알려 드려요.</p>
       <h3>기다리는 동안 해 두면 좋은 것</h3>
       <div class="quick"><a href="#space/${sp.id}/pattern"><b>매주 비는 시간 정하기</b><span>그 칸은 전날·당일에 자동으로 할인 노출돼요</span></a><a href="#space/${sp.id}/autorule"><b>자동 할인 켜기</b><span>추천값 버튼 하나면 끝</span></a><a href="#space/${sp.id}/info"><b>정보 더 채우기</b><span>주차·층·찾아오는 길</span></a><a href="#ai"><b>AI 비서 연결</b><span>말로 공실·특가 관리</span></a></div>
       <div class="actions"><a class="btn btn-p" href="#home">호스트센터 홈으로</a><a class="btn btn-o" href="/space/${h(sp.slug)}" target="_blank">미리보기</a></div></div>`;
@@ -435,7 +454,7 @@
     return `<div class="panel"><form class="form" data-form="info">
       <div class="row"><label>공간 이름<input name="name" value="${h(s.name)}" required maxlength="60"></label><label>한 줄 소개<input name="intro" value="${h(s.intro)}" maxlength="120" placeholder="10명까지 편한 루프탑, 노래방·빔 완비"></label></div>
       ${regionSelects(s.region_id)}
-      <label>영문 주소(slug) <span class="mini">공개 URL /space/… 에 쓰입니다. 영문 소문자·숫자·하이픈. 공개 후에는 바꿀 수 없어요</span><input name="slug" value="${h(s.slug || '')}" ${s.status === 'approved' ? 'readonly' : ''} placeholder="hongdae-rooftop"></label>
+      <label><span class="lb">영문 주소(slug) <span class="mini">공개 URL /space/… 에 쓰입니다. 영문 소문자·숫자·하이픈. 공개 후에는 바꿀 수 없어요</span></span><input name="slug" value="${h(s.slug || '')}" ${s.status === 'approved' ? 'readonly' : ''} placeholder="hongdae-rooftop"></label>
       <div class="row"><label>주소<input name="address" value="${h(s.address)}" placeholder="도로명 주소"></label><label>상세 주소 (예약 후 안내용, 비공개)<input name="address_detail" value="${h(s.address_detail)}"></label></div>
       <div class="row3"><label>기준 인원<input name="capacity_std" type="number" min="1" value="${s.capacity_std}"></label><label>최대 인원<input name="capacity_max" type="number" min="1" value="${s.capacity_max}"></label><label>면적(㎡)<input name="area_m2" type="number" step="0.1" value="${s.area_m2 ?? ''}"></label></div>
       <div class="row3"><label>층·엘리베이터<input name="floor_info" value="${h(s.floor_info)}" placeholder="3층, 엘리베이터 있음"></label><label>주차<input name="parking" value="${h(s.parking)}" placeholder="건물 2대 무료"></label><label>보증금·청소비 안내<input name="deposit_text" value="${h(s.deposit_text)}" placeholder="청소보증금 3만원, 퇴실 후 환급"></label></div>
@@ -451,7 +470,7 @@
     return `<div class="panel"><h2>사진 <span class="mini">${s.photos.length}장 · 최소 3장, 권장 10장 · 가로 사진 · 첫 장이 대표</span></h2>
       ${ext ? `<div class="tip">다른 사이트 링크로 걸린 사진이 ${ext}장 있어요. 원래 사이트에서 사진을 지우면 여기서도 안 보이니, 내 저장소로 옮겨 두는 걸 권해요. <button type="button" class="btn btn-o mini-btn" data-act="photo-import">내 저장소로 옮기기</button></div>` : ''}
       <div class="photo-grid" data-photos>${s.photos.map((p, i) => `<div class="photo">${i === 0 ? '<span class="first">대표</span>' : ''}<img src="${h(p.replace('#keep', ''))}" alt="" loading="lazy" onerror="this.closest('.photo').classList.add('broken')"><div class="ops"><button type="button" data-ph="up" data-i="${i}">◀</button><button type="button" data-ph="down" data-i="${i}">▶</button><button type="button" data-ph="del" data-i="${i}">삭제</button></div></div>`).join('')}</div>
-      <h3>사진 올리기</h3><form class="form" data-form="upload"><div class="row"><label>파일 선택 (jpg·png·webp, 8MB 이하, 여러 장 가능)<input type="file" name="files" accept="image/*" multiple style="height:auto;padding:8px"></label><label>또는 이미지 URL 붙여넣기<input name="url" placeholder="https://..."></label></div><p class="hint">파일 업로드는 Cloudflare R2 저장소(IMAGES 바인딩)가 연결된 경우 동작합니다. 연결 전에는 URL 방식을 쓰세요.</p><p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">추가</button>${['approved', 'hidden'].includes(s.status) ? '' : `<a class="btn btn-o" href="#space/${s.id}/slots">다음: 요금 ›</a>`}</div></form></div>`;
+      <h3>사진 올리기</h3><form class="form" data-form="upload"><div class="row"><label>파일 선택 (여러 장 가능 · 큰 사진은 자동으로 줄여요)<input type="file" name="files" accept="image/*" multiple style="height:auto;padding:8px"></label><label>또는 이미지 URL 붙여넣기<input name="url" placeholder="https://..."></label></div><p class="hint">파일 업로드는 Cloudflare R2 저장소(IMAGES 바인딩)가 연결된 경우 동작합니다. 연결 전에는 URL 방식을 쓰세요.</p><p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">추가</button>${['approved', 'hidden'].includes(s.status) ? '' : `<a class="btn btn-o" href="#space/${s.id}/slots">다음: 요금 ›</a>`}</div></form></div>`;
   }
   function slotRow(sl = {}, i = 0) {
     return `<tr data-slot-row><td><input type="hidden" name="id" value="${sl.id || ''}"><input name="name" value="${h(sl.name || '')}" placeholder="낮타임" class="w-m"></td><td><select name="kind"><option value="package" ${sl.kind !== 'hourly' ? 'selected' : ''}>패키지</option><option value="hourly" ${sl.kind === 'hourly' ? 'selected' : ''}>시간제</option></select></td><td><input name="start_time" type="time" value="${h(sl.start_time || '12:00')}" class="w-s"></td><td><input name="end_time" type="time" value="${h(sl.end_time || '17:00')}" class="w-s"></td><td><input name="price_weekday" type="number" step="1000" min="0" value="${sl.price_weekday || ''}" class="w-m" placeholder="80000"></td><td class="dp"><input name="price_fri" type="number" step="1000" min="0" value="${sl.price_fri || ''}" class="w-m" placeholder="같음"></td><td><input name="price_weekend" type="number" step="1000" min="0" value="${sl.price_weekend || ''}" class="w-m" placeholder="100000"></td><td class="dp"><input name="price_sun" type="number" step="1000" min="0" value="${sl.price_sun || ''}" class="w-m" placeholder="같음"></td><td><input name="base_people" type="number" min="1" value="${sl.base_people || 4}" class="w-s"></td><td><input name="extra_fee" type="number" step="1000" min="0" value="${sl.extra_fee || 0}" class="w-m"></td><td><button type="button" class="btn btn-o" style="height:32px;padding:0 8px" data-slot="del">삭제</button></td></tr>`;
@@ -617,7 +636,7 @@
         <label data-benefit>혜택 내용<input name="benefit_text" value="${h(e.benefit_text || '')}" placeholder="예: 생일 케이크 증정 / 1시간 연장 무료"></label>
         <div class="row"><label>수량(선택, 비우면 제한 없음)<input type="number" name="quantity" min="1" value="${h(e.quantity ?? '')}"></label><label class="inline" style="align-self:end"><input type="checkbox" name="only_vacant" ${e.only_vacant === 0 || e.only_vacant === false ? '' : 'checked'}> 비어 있는 칸에만 열기 (권장)</label></div>
         <div class="row"><label>시작일<input type="date" name="start_date" value="${h(e.start_date || today())}"></label><label>종료일(선택)<input type="date" name="end_date" value="${h(e.end_date || '')}"></label></div>
-        <label>쉬는 날(선택) <span class="mini">이 날짜엔 열지 않음 · 쉼표로 구분</span><input name="skip_dates" value="${h((e.skip_dates || []).join(', '))}" placeholder="2026-12-24, 2026-12-31"></label>
+        <label><span class="lb">쉬는 날(선택) <span class="mini">이 날짜엔 열지 않음 · 쉼표로 구분</span></span><input name="skip_dates" value="${h((e.skip_dates || []).join(', '))}" placeholder="2026-12-24, 2026-12-31"></label>
         <label>딜 전용 링크(선택)<input name="deal_link" value="${h(e.deal_link || '')}" placeholder="https://... (없으면 공간의 딜 전용 링크)"></label>
         <div class="preview" data-sched-preview></div>
         <p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">${S.schedEdit ? '수정 저장' : '반복 딜 저장'}</button>${S.schedEdit ? '<button type="button" class="btn btn-o" data-sched-cancel>취소</button>' : ''}</div>
@@ -746,7 +765,7 @@
     return `${canMake ? '' : '<div class="issues">딜은 공간이 검수를 통과해 공개된 뒤 만들 수 있습니다.</div>'}
       <div class="split"><div class="panel"><h2>딜 만들기</h2><form class="form" data-form="deal">
         <label>유형<select name="type"><option value="TIME">타임딜 — 정한 시간 창에만</option><option value="HOT">핫딜 — 기간·수량 특가</option><option value="FLASH">반짝딜 — 1~3시간, 1~2건</option><option value="EVENT">이벤트 — 혜택 제공</option><option value="TODAY">당일 할인(수동)</option><option value="TOMORROW">전날 할인(수동)</option></select></label>
-        <label>대상 날짜·슬롯 <span class="mini">(비어 있음 표시된 칸은 주황)</span><div class="tgt-pick">${next14.map(d => s.slots.map(sl => { const st = vmap.get(`${sl.id}|${d}`) || ''; return `<label class="${st}"><input type="checkbox" name="target" value="${d}|${sl.id}" ${st === 'booked' || st === 'closed' ? 'disabled' : ''}>${d.slice(5).replace('-', '/')}(${DOW[dow(d)]}) ${h(sl.name)}</label>`; }).join('')).join('')}</div></label>
+        <label><span class="lb">대상 날짜·슬롯 <span class="mini">(비어 있음 표시된 칸은 주황)</span></span><div class="tgt-pick">${next14.map(d => s.slots.filter(sl => !(d === today() && String(sl.start_time) <= new Date(nowKST().getTime() + Number((S.settings && S.settings.deal_cutoff_minutes) || 60) * 60000).toISOString().slice(11, 16))).map(sl => { const st = vmap.get(`${sl.id}|${d}`) || ''; return `<label class="${st}"><input type="checkbox" name="target" value="${d}|${sl.id}" ${st === 'booked' || st === 'closed' ? 'disabled' : ''}>${d.slice(5).replace('-', '/')}(${DOW[dow(d)]}) ${h(sl.name)}</label>`; }).join('')).join('')}</div></label>
         <div class="row3"><label>할인 방식<select name="discount_mode"><option value="RATE">정률(%)</option><option value="AMOUNT">정액(원 할인)</option><option value="FIXED">특가(원)</option></select></label><label>값<input type="number" name="discount_value" placeholder="30"></label><label>바닥가(선택)<input type="number" step="1000" name="floor_price"></label></div>
         <div class="row3" data-time-fields><label>시작(비우면 지금)<input type="datetime-local" name="starts_at"></label><label>종료<input type="datetime-local" name="ends_at"></label><label>수량(선택)<input type="number" name="quantity" min="1"></label></div>
         <div class="row" data-flash-fields style="display:none"><label>지속 시간(분)<select name="duration_min"><option value="60">60분</option><option value="120" selected>120분</option><option value="180">180분</option></select></label><label>수량<select name="flash_qty"><option value="1">1건</option><option value="2">2건</option></select></label></div>
@@ -791,7 +810,7 @@
     const bars = arr => { const m = Math.max(1, ...arr); return `<div class="bars">${arr.map(v => `<i style="height:${Math.round(v / m * 100)}%" title="${v}"></i>`).join('')}</div>`; };
     return `<div class="kpis"><div class="kpi"><b>${r.views || 0}</b><span>누적 상세 조회</span></div><div class="kpi"><b>${t.view_space || 0}</b><span>30일 상세 조회</span></div><div class="kpi"><b>${t.click_deal || 0}</b><span>30일 딜 클릭</span></div><div class="kpi pt"><b>${t.click_channel || 0}</b><span>30일 예약 채널 이동</span></div></div>
       <div class="panel"><h2>최근 14일 예약 채널 이동</h2>${bars(series('click_channel'))}<p class="mini">${days[0]} ~ ${days[13]}</p></div>
-      <div class="panel"><h2>딜 유형별 성과 (30일)</h2><table class="stat-tbl"><thead><tr><th>유형</th><th>출처</th><th>딜 수</th><th>코드 발급</th><th>사용</th></tr></thead><tbody>${(r.byType || []).map(b => `<tr><td>${TYPE[b.type] || b.type}</td><td>${b.origin === 'AUTO' ? '자동' : b.origin === 'SCHEDULE' ? '반복' : '수동'}</td><td>${b.deals}</td><td>${b.claims}</td><td>${b.used || 0}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">데이터 없음</td></tr>'}</tbody></table><p class="mini">30일 코드 ${r.claims?.n || 0}건 발급, ${r.claims?.used || 0}건 사용 처리. 구독료 대비 효과를 판단하는 기준으로 쓰세요.</p></div>`;
+      <div class="panel"><h2>딜 유형별 성과 (30일)</h2><table class="stat-tbl"><thead><tr><th>유형</th><th>출처</th><th>딜 수</th><th>코드 발급</th><th>사용</th></tr></thead><tbody>${(r.byType || []).map(b => `<tr><td>${TYPE[b.type] || b.type}</td><td>${b.origin === 'AUTO' ? '자동' : b.origin === 'SCHEDULE' ? '반복' : '수동'}</td><td>${b.deals}</td><td>${b.claims}</td><td>${b.used || 0}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">데이터 없음</td></tr>'}</tbody></table><p class="mini">30일 코드 ${r.claims?.n || 0}건 발급, ${r.claims?.used || 0}건 사용 처리. 할인이 실제 예약으로 이어졌는지 보는 기준으로 쓰세요.</p></div>`;
   }
 
   /* ---- 구독 ---- */
@@ -854,11 +873,11 @@
     let info;
     try { info = await api('/api/host/start?token=' + encodeURIComponent(token)); }
     catch (e) { shell(`<div class="auth-box"><h1>계정 시작</h1><p class="msg">${h(e.message)}</p><p class="switch"><a href="#login">로그인</a> · <a href="/host/apply">입점 신청</a></p></div>`, '계정 시작'); return; }
-    shell(`<div class="auth-box"><h1>환영해요, ${h(info.name)}</h1><p class="muted">입점 신청이 확인되어 ${info.space ? `「${h(info.space)}」 공간 초안을` : '호스트 계정을'} 만들어 두었어요. 비밀번호만 정하면 바로 시작할 수 있어요.</p>
+    shell(`<div class="auth-box"><h1>${info.reset ? '비밀번호 다시 정하기' : `환영해요, ${h(info.name)}`}</h1><p class="muted">${info.reset ? '새 비밀번호를 정하면 바로 로그인돼요.' : `입점 신청이 확인되어 ${info.space ? `「${h(info.space)}」 공간 초안을` : '호스트 계정을'} 만들어 두었어요. 비밀번호만 정하면 바로 시작할 수 있어요.`}</p>
     <form class="form" data-form="start" data-token="${h(token)}"><label>로그인 이메일<input value="${h(info.email)}" disabled></label>
     <label>비밀번호<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="8자 이상"></label>
     <label class="inline"><input type="checkbox" name="agree" required> <span><a href="/terms" target="_blank">이용약관</a>과 <a href="/privacy" target="_blank">개인정보처리방침</a>에 동의합니다.</span></label>
-    <p class="msg"></p><button class="btn btn-p btn-lg" type="submit">비밀번호 정하고 시작하기</button></form></div>`, '계정 시작');
+    <p class="msg"></p><button class="btn btn-p btn-lg" type="submit">${info.reset ? '새 비밀번호로 로그인' : '비밀번호 정하고 시작하기'}</button></form></div>`, '계정 시작');
   }
   async function renderAccount() {
     await loadMe(); const hst = S.host;
@@ -873,6 +892,7 @@
     const kind = f.dataset.form, msg = $('.msg', f), btn = $('button[type=submit]', f); if (msg) { msg.textContent = ''; msg.classList.remove('ok'); } if (btn) btn.disabled = true;
     const o = fd2obj(f); const sid = S.space?.id;
     try {
+      if (kind === 'forgot') { const r = await api('/api/host/forgot', { method: 'POST', body: o }); f.reset(); msg.textContent = r.message; msg.classList.add('ok'); if (btn) btn.disabled = false; return; }
       if (kind === 'login') { await api('/api/host/login', { method: 'POST', body: o }); await loadMe(); location.hash = 'home'; }
       else if (kind === 'signup') { await api('/api/host/signup', { method: 'POST', body: { ...o, agree: !!o.agree } }); await loadMe(); location.hash = 'new'; }
       else if (kind === 'new') { const r = await api('/api/host/spaces', { method: 'POST', body: o }); location.hash = `space/${r.id}/info`; }
@@ -883,8 +903,9 @@
         await api(`/api/host/spaces/${sid}/slots`, { method: 'PUT', body: { slots } }); await loadSpace(sid); renderSpace(sid, 'slots'); toast('요금을 저장했어요.');
       }
       else if (kind === 'upload') {
-        const photos = [...S.space.photos]; const files = f.files.files;
-        for (const file of files) { const fdd = new FormData(); fdd.append('file', file); const r = await api('/api/upload', { method: 'POST', body: fdd }); photos.push(r.url); }
+        const photos = [...S.space.photos]; const files = [...f.files.files].filter(isPic); let n = 0;
+        for (const file of files) { if (msg) msg.textContent = `올리는 중… ${++n}/${files.length}`; photos.push(await uploadOne(file)); }
+        if (msg) msg.textContent = '';
         if (o.url && /^https?:\/\//.test(o.url)) photos.push(o.url.trim());
         await api(`/api/host/spaces/${sid}`, { method: 'PUT', body: { photos } }); await loadSpace(sid); renderSpace(sid, 'photos');
       }

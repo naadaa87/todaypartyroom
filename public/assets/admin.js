@@ -57,7 +57,7 @@
     const tv = vis[d.today] || {};
     const days = Object.keys(vis).sort();
     const bars = days.length ? (() => { const m = Math.max(1, ...days.map(k => vis[k].uv || 0)); return `<div class="bars">${days.map(k => `<i style="height:${Math.round((vis[k].uv || 0) / m * 100)}%" title="${k} 방문자 ${vis[k].uv || 0} · 페이지뷰 ${vis[k].pv || 0}"></i>`).join('')}</div>`; })() : '<p class="muted">아직 방문 기록이 없어요.</p>';
-    const todo = [[d.pending, '검수 대기 공간', '#review'], [v.flags_open, '처리할 신고', '#flags'], [d.reports_open, '고객센터 접수', '#reports'], [v.req_new, '호스트 답변을 기다리는 예약 신청', '#requests'], [v.inq_open, '답변 없는 문의', '#feedback'], [v.apps_open, '확인할 입점 신청', '#intake'], [v.ptn_open, '새 제휴·협찬 제안', '#intake']].filter(x => x[0]);
+    const todo = [[d.pending, '검수 대기 공간', '#review'], [d.resets, '비밀번호 재설정 요청', '#hosts'], [v.flags_open, '처리할 신고', '#flags'], [d.reports_open, '고객센터 접수', '#reports'], [v.req_new, '호스트 답변을 기다리는 예약 신청', '#requests'], [v.inq_open, '답변 없는 문의', '#feedback'], [v.apps_open, '확인할 입점 신청', '#intake'], [v.ptn_open, '새 제휴·협찬 제안', '#intake']].filter(x => x[0]);
     shell(`<div class="c-title"><h1>대시보드</h1><div class="right"><a class="btn btn-o" href="#kpi">KPI 자세히</a></div></div>
     <div class="kpis"><div class="kpi pt"><b>${(tv.uv || 0).toLocaleString()}</b><span>오늘 방문자</span></div><div class="kpi"><b>${(tv.pv || 0).toLocaleString()}</b><span>오늘 페이지뷰</span></div><div class="kpi"><b>${live}</b><span>공개 공간</span></div><div class="kpi"><b>${d.pending}</b><span>검수 대기 <a href="#review">›</a></span></div>
     <div class="kpi"><b>${(v.users || 0).toLocaleString()}</b><span>회원 (7일 신규 ${v.users7 || 0})</span></div><div class="kpi"><b>${d.hosts.n}</b><span>호스트 (30일 신규 ${d.hosts.new30 || 0})</span></div><div class="kpi"><b>${v.req7 || 0}</b><span>7일 예약 신청</span></div><div class="kpi"><b>${d.claims.n || 0}</b><span>30일 특가 코드 (사용 ${d.claims.used || 0})</span></div></div>
@@ -237,7 +237,7 @@
   }
   async function hosts() {
     const r = await api('/api/admin/hosts');
-    shell(`<div class="c-title"><h1>호스트</h1><span class="sub">${r.hosts.length}명</span></div><div class="tbl-wrap"><table class="a-tbl"><thead><tr><th>ID</th><th>상호</th><th>연락처</th><th>사업자</th><th>공간</th><th>가입</th><th>상태</th><th></th></tr></thead><tbody>${r.hosts.map(x => `<tr><td>${x.id}</td><td><b>${h(x.name)}</b></td><td>${h(x.email)}<br>${h(x.phone)}</td><td>${h(x.biz_no || '-')}</td><td>${x.space_n} (공개 ${x.live_n})</td><td class="mini">${h((x.created_at || '').slice(0, 10))}</td><td>${x.status === 'active' ? '<span class="pill ok">정상</span>' : '<span class="pill bad">정지</span>'}</td><td class="ops">${x.status === 'active' ? `<button class="btn btn-p" data-host-open="${x.id}">호스트센터 열기</button>` : ''}<button class="btn btn-o" data-host-cred="${x.id}" data-email="${h(x.email)}">로그인 정보</button>${x.status === 'active' ? `<button class="btn btn-o" data-host="suspend" data-id="${x.id}">정지</button>` : `<button class="btn btn-o" data-host="activate" data-id="${x.id}">해제</button>`}${/\.local$/.test(x.email) ? '<br><span class="mini">운영 계정 · 로그인 정보를 정하면 이메일로도 들어갈 수 있어요</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`, 'hosts');
+    shell(`<div class="c-title"><h1>호스트</h1><span class="sub">${r.hosts.length}명</span></div><div class="tbl-wrap"><table class="a-tbl"><thead><tr><th>ID</th><th>상호</th><th>연락처</th><th>사업자</th><th>공간</th><th>가입</th><th>상태</th><th></th></tr></thead><tbody>${r.hosts.map(x => `<tr><td>${x.id}</td><td><b>${h(x.name)}</b></td><td>${h(x.email)}<br>${h(x.phone)}</td><td>${h(x.biz_no || '-')}</td><td>${x.space_n} (공개 ${x.live_n})</td><td class="mini">${h((x.created_at || '').slice(0, 10))}</td><td>${x.status === 'active' ? '<span class="pill ok">정상</span>' : '<span class="pill bad">정지</span>'}${x.reset_requested_at ? `<br><span class="pill warn">비밀번호 재설정 요청</span><br><span class="mini">${h(x.reset_requested_at.slice(0, 16))}</span>` : ''}</td><td class="ops"><button class="btn ${x.reset_requested_at ? 'btn-p' : 'btn-o'}" data-host-reset="${x.id}">재설정 링크</button>${x.status === 'active' ? `<button class="btn btn-p" data-host-open="${x.id}">호스트센터 열기</button>` : ''}<button class="btn btn-o" data-host-cred="${x.id}" data-email="${h(x.email)}">로그인 정보</button>${x.status === 'active' ? `<button class="btn btn-o" data-host="suspend" data-id="${x.id}">정지</button>` : `<button class="btn btn-o" data-host="activate" data-id="${x.id}">해제</button>`}${/\.local$/.test(x.email) ? '<br><span class="mini">운영 계정 · 로그인 정보를 정하면 이메일로도 들어갈 수 있어요</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`, 'hosts');
   }
   async function deals() {
     const r = await api('/api/admin/deals');
@@ -284,7 +284,7 @@
     const F = (k, l, hint = '') => `<label>${l}<input name="${k}" value="${h(s[k] || '')}">${hint ? `<span class="mini">${hint}</span>` : ''}</label>`;
     const ok = v => v ? '<span class="pill ok">연결됨</span>' : '<span class="pill warn">키 없음</span>';
     shell(`<div class="c-title"><h1>설정</h1></div><div class="panel"><form class="form" data-form="settings">
-      <h2>사이트</h2><div class="row">${F('site_name', '사이트 이름')}${F('site_tagline', '한 줄 슬로건')}</div><div class="row">${F('company_name', '회사명')}${F('contact_email', '문의 이메일')}</div>${F('company_info', '사업자 정보(푸터)')}${F('contact_kakao', '카카오톡 채널 링크')}
+      <h2>사이트</h2><div class="row">${F('site_name', '사이트 이름')}${F('site_tagline', '한 줄 슬로건')}</div><div class="row">${F('company_name', '회사명')}${F('contact_email', '문의 이메일')}</div>${F('company_info', '사업자 정보(푸터) · 예: 사업자등록번호 123-45-67890 | 대표 ○○○ | 주소 | 통신판매업 신고번호')}<div class="row">${F('privacy_officer', '개인정보 보호책임자 · 예: 홍길동 대표 / privacy@도메인')}${F('policy_date', '약관·개인정보처리방침 시행일 · 예: 2027-01-01')}</div>${F('contact_kakao', '카카오톡 채널 링크')}
       <h2>도메인·검색 등록</h2><div class="row">${F('primary_host', '대표 도메인', '예: partyroom.life — 이 주소로 처음 접속되는 순간부터 다른 주소(pages.dev 등)는 자동으로 여기로 넘깁니다.')}<label>대표 도메인으로 넘기기<select name="domain_live"><option value="1" ${s.domain_live === '1' ? 'selected' : ''}>켜짐 (다른 주소 → 대표 도메인)</option><option value="" ${s.domain_live === '1' ? '' : 'selected'}>꺼짐 (도메인 연결 전)</option></select><span class="mini">도메인에 문제가 생기면 잠시 꺼 두세요.</span></label></div>
       <div class="row3">${F('verify_naver', '네이버 서치어드바이저 확인 코드', 'HTML 태그의 content 값만')}${F('verify_google', '구글 서치 콘솔 확인 코드', 'HTML 태그의 content 값만')}${F('verify_bing', '빙 웹마스터 확인 코드', 'msvalidate.01 태그의 content 값만')}${F('verify_daum', '다음 웹마스터도구 robots.txt 줄', '예: #DaumWebMasterTool:... 한 줄 그대로')}${F('ga4_id', '구글 애널리틱스 측정 ID', 'G-로 시작 (선택)')}</div>
       <h2>첫 화면 배너</h2>${F('hero_spaces', '배너에 쓸 공간과 사진 번호', '쉼표로 구분, 최대 5개. 예: sinchon-restel#1, sinchon-urbanholy#3 (#숫자는 공간 사진 순서, 생략하면 1번). 비워 두면 최근 공간 사진을 씁니다.')}
@@ -349,6 +349,18 @@
     }
     const xb = e.target.closest('[data-x]'); if (xb) { try { const r = await api(`/api/admin/x/${xb.dataset.x}/${xb.dataset.id}`, { method: 'PUT', body: { action: xb.dataset.action } }); toast(r.message || '처리했어요.'); route(); } catch (err) { toast(err.message); } return; }
     const ho = e.target.closest('[data-host-open]'); if (ho) { try { const r = await api(`/api/admin/hosts/${ho.dataset.hostOpen}`, { method: 'PUT', body: { action: 'impersonate' } }); window.open(r.url, '_blank'); } catch (err) { toast(err.message); } return; }
+    const hr = e.target.closest('[data-host-reset]'); if (hr) {
+      if (!confirm('이 호스트가 새 비밀번호를 정할 수 있는 1회용 링크(14일)를 만들까요? 이전 링크는 쓸 수 없게 됩니다.')) return;
+      try {
+        const r = await api(`/api/admin/hosts/${hr.dataset.hostReset}`, { method: 'PUT', body: { action: 'reset_link' } });
+        try { await navigator.clipboard.writeText(r.text); toast('안내 문자를 복사했어요. 호스트 휴대폰으로 보내 주세요.'); } catch { }
+        const sms = `sms:${r.phone}?body=${encodeURIComponent(r.text)}`;
+        const box = document.createElement('div'); box.className = 'panel reset-box';
+        box.innerHTML = `<h2>재설정 링크를 만들었어요</h2><p class="mini">가입 휴대폰 ${h(r.phone)}로 보내 주세요. 링크는 14일 동안 한 번 쓸 수 있어요.</p><textarea rows="4" style="width:100%" readonly>${h(r.text)}</textarea><div class="actions"><a class="btn btn-p" href="${h(sms)}">문자 앱으로 보내기</a><button class="btn btn-o" type="button" data-close-reset>닫기</button></div>`;
+        document.querySelector('#app .c-title').after(box); box.querySelector('[data-close-reset]').onclick = () => { box.remove(); route(); };
+      } catch (err) { toast(err.message); }
+      return;
+    }
     const hc = e.target.closest('[data-host-cred]'); if (hc) {
       const email = prompt('호스트가 로그인할 이메일', /\.local$/.test(hc.dataset.email) ? '' : hc.dataset.email); if (email === null) return;
       const pw = prompt('새 비밀번호 (8자 이상, 비우면 이메일만 바꿉니다)', ''); if (pw === null) return;

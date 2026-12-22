@@ -371,3 +371,12 @@ code{background:var(--paper);border-radius:4px;padding:1px 5px;font-size:12px;wo
 .qk-mini li::before{content:counter(q) ". ";font-weight:800;color:var(--point)}
 .c-hdr .logo,.c-hdr .pill,.c-hdr .who a,.c-hdr .who button{white-space:nowrap;flex:none}
 @media(max-width:560px){.c-hdr .pill{display:none}.c-hdr .who{gap:12px;overflow-x:auto;scrollbar-width:none}.c-hdr .who::-webkit-scrollbar{display:none}.c-hdr .logo{font-size:16px}}
+/* 라벨 제목줄: 필수·선택 표시와 버튼을 제목 옆에 붙임 */
+.form label > .lb{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px;font-size:13px;font-weight:700;color:var(--navy);line-height:1.4}
+.form label > .lb .mini{font-weight:500}
+.form label > .lb .mini.req{display:inline-block;padding:1px 6px;border-radius:6px;background:var(--tint);color:var(--point-ink);font-size:11px;font-weight:700}
+.form label > .lb .linkbtn{margin-left:2px}
+.pw-show{font-size:13px;color:var(--gray);margin-top:-4px}
+.auth-box .switch a{display:inline-block;margin-top:4px}
+.reset-box textarea{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}
+.qk-done .actions{margin-top:16px}

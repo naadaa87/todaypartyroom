@@ -54,7 +54,7 @@ export const onRequestPost = api(async (context) => {
     if (todayFlash.n >= 2) return err('반짝딜은 하루 2회까지 만들 수 있습니다.');
   }
   if (ends_at > latestStart) ends_at = latestStart;
-  if (ends_at <= starts_at) return err('종료 시각이 시작 시각보다 늦어야 합니다.');
+  if (ends_at <= starts_at) return err(latestStart <= now ? '고른 시간대가 이미 시작했어요. 아직 시작 전인 날짜·시간대를 골라 주세요.' : '종료 시각이 시작 시각보다 늦어야 합니다.');
   if (type === 'TIME' && minutesBetween(starts_at, ends_at) > 24 * 60) return err('타임딜은 최대 24시간입니다.');
   if (type === 'HOT' && minutesBetween(starts_at, ends_at) > 30 * 24 * 60) return err('핫딜은 최대 30일입니다.');
   let quantity = b.quantity === '' || b.quantity == null ? null : clamp(toInt(b.quantity, 1), 1, 999);

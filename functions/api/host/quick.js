@@ -4,7 +4,7 @@
 // POST { step: basic | photos | price | finish, space_id?, ... }
 import { api, requireHost, HttpError } from '../../../lib/auth.js';
 import { one, all, run, insertId, getRegions, getSettings } from '../../../lib/db.js';
-import { json, readBody, toInt, clamp, parseJSON, won } from '../../../lib/util.js';
+import { json, readBody, toInt, toWon, clamp, parseJSON, won } from '../../../lib/util.js';
 import { ownSpace, serializeSpace, checkReady, pickSpaceFields, defaultSlug } from '../../../lib/host-api.js';
 import { romanize } from '../../../lib/romanize.js';
 import { onRequestPut as slotsPut } from './spaces/[id]/slots.js';
@@ -23,6 +23,7 @@ const DONG_ALIAS = {
   이태원: ['이태원', '한남'], 용산역: ['한강로', '원효로'], '교대·서초': ['서초', '반포'], 영등포역: ['영등포', '당산'], 여의도: ['여의도', '여의'], 성수: ['성수'], 왕십리: ['행당', '도선', '왕십리'], 마곡: ['마곡', '가양', '발산'], 노원역: ['상계', '중계'],
   '수원역·인계동': ['인계', '매산', '고등'], 광교: ['이의', '하동', '원천'], '분당·서현': ['서현', '수내', '정자'], 판교: ['백현', '삼평', '판교'], 일산: ['장항', '백석', '마두', '주엽', '대화'], 부천역: ['심곡', '원미'], '수지·죽전': ['죽전', '풍덕천', '상현'], '범계·평촌': ['호계', '평촌'], 부평역: ['부평'],
 };
+const guShort = g => { const t = String(g || '').replace(/(시|군|구)$/, ''); return t.length >= 2 ? t : String(g || ''); };
 const areaBase = b => String(b || '').trim().replace(/\d*(동|가|읍|면|리)$/, '').replace(/\d+$/, '');
 
 function parseAddr(q) {
@@ -49,7 +50,8 @@ async function suggestRegion(db, q) {
     sido: p.sido, sigungu: p.guName, bname: p.bname, found: !!gu,
     areas: areas.map(a => ({ id: a.id, name: a.name })),
     suggested_id: match ? match.id : (areas.length === 1 ? areas[0].id : null),
-    new_area: !p.sido || !p.guName ? '' : (match ? '' : (base || p.guName)),
+    // 동 이름을 모르면(직접 친 도로명 주소) 기존 상권 중에서 고르게 하고, 구 이름으로 새 상권을 만들지 않습니다.
+    new_area: !p.sido || !p.guName || match ? '' : base ? base : (areas.length ? '' : guShort(p.guName)),
     preselect_new: !match && !areas.length,
   };
 }
@@ -71,7 +73,9 @@ async function ensureRegion(db, b) {
   if (!si) si = { id: await insertId(db, "INSERT INTO regions (level, parent_id, slug, name, sort) VALUES ('si', NULL, ?, ?, 90)", [await uniqueRegionSlug(db, null, SI_SLUG[p.sido] || romanize(p.sido)), p.sido]) };
   let gu = await one(db, "SELECT id FROM regions WHERE level = 'gu' AND parent_id = ? AND name = ?", [si.id, p.guName]);
   if (!gu) gu = { id: await insertId(db, "INSERT INTO regions (level, parent_id, slug, name, sort) VALUES ('gu', ?, ?, ?, 90)", [si.id, await uniqueRegionSlug(db, si.id, romanize(p.guName)), p.guName]) };
-  const name = String(b.region_new_name || areaBase(p.bname) || p.guName).trim().slice(0, 20);
+  const existing = await one(db, "SELECT COUNT(*) AS n FROM regions WHERE level = 'area' AND parent_id = ?", [gu.id]);
+  const name = String(b.region_new_name || areaBase(p.bname) || (existing.n ? '' : guShort(p.guName))).trim().slice(0, 20);
+  if (!name || name === p.guName) throw new HttpError('손님이 찾는 지역을 하나 골라 주세요. 가장 가까운 곳이면 돼요.');
   const same = await one(db, "SELECT id FROM regions WHERE level = 'area' AND parent_id = ? AND name = ?", [gu.id, name]);
   if (same) return same.id;
   return insertId(db, "INSERT INTO regions (level, parent_id, slug, name, sort) VALUES ('area', ?, ?, ?, 90)", [gu.id, await uniqueRegionSlug(db, gu.id, romanize(name)), name]);
@@ -169,8 +173,8 @@ export const onRequestPost = api(async (context) => {
   }
 
   if (b.step === 'price') {
-    const people = clamp(toInt(b.base_people, 4), 1, 500), extra = Math.max(0, toInt(b.extra_fee, 0));
-    const slots = (Array.isArray(b.slots) ? b.slots : []).slice(0, 6).map(x => ({ id: x.id || '', name: String(x.name || '').trim(), kind: x.kind === 'hourly' ? 'hourly' : 'package', start_time: x.start_time, end_time: x.end_time, price_weekday: toInt(String(x.price_weekday || '').replace(/\D/g, ''), 0), price_weekend: toInt(String(x.price_weekend || x.price_weekday || '').replace(/\D/g, ''), 0), price_fri: '', price_sun: '', base_people: people, extra_fee: extra }));
+    const people = clamp(toInt(b.base_people, 4), 1, 500), extra = Math.max(0, toWon(b.extra_fee, 0));
+    const slots = (Array.isArray(b.slots) ? b.slots : []).slice(0, 6).map(x => ({ id: x.id || '', name: String(x.name || '').trim(), kind: x.kind === 'hourly' ? 'hourly' : 'package', start_time: x.start_time, end_time: x.end_time, price_weekday: toWon(x.price_weekday, 0), price_weekend: toWon(x.price_weekend || x.price_weekday, 0), price_fri: '', price_sun: '', base_people: people, extra_fee: extra }));
     const r = await forward(context, slotsPut, `/api/host/spaces/${id}/slots`, 'PUT', { slots }, { id: String(id) });
     if (r.status >= 400 || r.d.ok === false) throw new HttpError(r.d.error || '요금을 저장하지 못했어요.', r.status);
     const tel = b.use_phone ? host.phone : String(b.booking_tel || '').trim();

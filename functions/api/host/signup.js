@@ -11,6 +11,6 @@ export const onRequestPost = api(async ({ env, request }) => {
   const phone = normalizePhone(b.phone); if (!isValidPhone(phone)) return err('휴대폰 번호를 확인해 주세요.');
   if (!b.agree) return err('이용약관과 개인정보처리방침에 동의해 주세요.');
   if (await one(env.DB, 'SELECT id FROM hosts WHERE email = ?', [email])) return err('이미 가입된 이메일입니다. 로그인해 주세요.');
-  const id = await insertId(env.DB, 'INSERT INTO hosts (email, password_hash, name, phone, biz_no, representative) VALUES (?,?,?,?,?,?)', [email, await hashPassword(String(b.password)), name, phone, String(b.biz_no || '').replace(/[^0-9]/g, '').slice(0, 10), String(b.representative || '').slice(0, 30)]);
+  const id = await insertId(env.DB, "INSERT INTO hosts (email, password_hash, name, phone, biz_no, representative, last_login_at) VALUES (?,?,?,?,?,?,datetime('now'))", [email, await hashPassword(String(b.password)), name, phone, String(b.biz_no || '').replace(/[^0-9]/g, '').slice(0, 10), String(b.representative || '').slice(0, 30)]);
   return json({ ok: true, id }, 200, { 'set-cookie': await sessionCookie(env, COOKIE_HOST, { t: 'host', id }) });
 });

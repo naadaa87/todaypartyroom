@@ -1,7 +1,7 @@
 import { api, requireAdmin } from '../../../lib/auth.js';
 import { all, run } from '../../../lib/db.js';
 import { json, err, readBody } from '../../../lib/util.js';
-const ALLOWED = ['site_name', 'site_tagline', 'company_name', 'company_info', 'contact_email', 'contact_kakao', 'host_fee_text', 'trial_days', 'index_min_spaces', 'deal_cutoff_minutes', 'holidays', 'footer_links', 'amenities', 'bank_account', 'primary_host', 'domain_live', 'verify_naver', 'verify_google', 'verify_bing', 'verify_daum', 'ga4_id', 'hero_spaces', 'content_signal', 'agent_api_open'];
+const ALLOWED = ['site_name', 'site_tagline', 'company_name', 'company_info', 'privacy_officer', 'policy_date', 'contact_email', 'contact_kakao', 'host_fee_text', 'trial_days', 'index_min_spaces', 'deal_cutoff_minutes', 'holidays', 'footer_links', 'amenities', 'bank_account', 'primary_host', 'domain_live', 'verify_naver', 'verify_google', 'verify_bing', 'verify_daum', 'ga4_id', 'hero_spaces', 'content_signal', 'agent_api_open'];
 export const onRequestGet = api(async (context) => { await requireAdmin(context); return json({ ok: true, settings: Object.fromEntries((await all(context.env.DB, 'SELECT key, value FROM settings')).map(r => [r.key, r.value])) }); });
 export const onRequestPut = api(async (context) => {
   await requireAdmin(context); const b = await readBody(context.request);
