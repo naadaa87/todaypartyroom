@@ -51,6 +51,7 @@ export async function onRequestGet(context) {
     <div class="ai-card"><h3>AI 비서로 신청하기</h3><p>Claude·ChatGPT에 오늘의파티룸을 연결해 두었다면 이렇게 말하면 됩니다.</p>${copyBox(prompt, '문장 복사')}<p class="mini"><a href="/for-ai#connect">연결 방법 보기 ›</a></p></div>
     <div class="ai-card"><h3>신청 상태 확인</h3><form class="form" data-status-form><div class="row"><label>신청 번호<input name="id" inputmode="numeric" required></label><label>휴대폰 뒤 4자리<input name="last4" inputmode="numeric" maxlength="4" required></label></div><button class="btn btn-o" type="submit">확인</button><p class="msg"></p></form></div>
     <div class="ai-card"><h3>바로 가입하고 싶다면</h3><p>계정을 먼저 만들고 사진·요금을 직접 넣을 수도 있어요.</p><a class="btn btn-o" href="/host/app#signup">호스트센터 가입</a></div>
+    <div class="ai-card"><h3>궁금한 점이 있다면</h3><p>등록 절차, 검수, 사진 준비 등 무엇이든 남겨 주세요. 보통 하루 안에 답변드려요.</p><a class="btn btn-o" href="/contact?c=host_space">1:1 문의하기</a></div>
   </aside>
   </div>
   ${faqHtml(faqs)}

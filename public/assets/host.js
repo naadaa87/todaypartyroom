@@ -27,7 +27,7 @@
   /* ---------- 라우팅 ---------- */
   function route() {
     const hash = location.hash.replace(/^#/, '') || 'home';
-    const [name, id, tab] = hash.split('/');
+    const [name, id, tab] = hash.split('?')[0].split('/');
     if (name === 'start') return renderStart(id || '');
     if (!S.host && !['login', 'signup', 'forgot'].includes(name)) { location.hash = 'login'; return; }
     if (name === 'forgot') return renderForgot();
@@ -38,6 +38,7 @@
     if (name === 'account') return renderAccount();
     if (name === 'inbox') return renderInbox(id || 'req');
     if (name === 'ai') return renderAi();
+    if (name === 'support') return renderSupport(id || '');
     if (name === 'space' && id) return renderSpace(Number(id), tab || '');
     return renderHome();
   }
@@ -45,7 +46,7 @@
   document.addEventListener('change', e => { const t = e.target.closest('[data-pw-show]'); if (!t) return; const f = t.closest('form'); $$('input[name=password]', f).forEach(i => { i.type = t.checked ? 'text' : 'password'; }); });
 
   function shell(inner, title = '') {
-    app.innerHTML = `<header class="c-hdr"><div class="c-hdr-in"><a class="logo" href="#home"><span class="logo-t">오늘의파티룸</span><span class="logo-dot"></span></a><span class="pill pt">호스트센터</span><div class="who">${S.host ? `<a href="#inbox" class="inbox-link">응대함${S.inbox && S.inbox.total ? `<em>${S.inbox.total}</em>` : ''}</a><span>${h(S.host.name)}</span><a href="#ai">AI 연결</a><a href="#account">계정</a><button type="button" data-act="logout">로그아웃</button>` : ''}<a href="/" target="_blank">사이트 보기</a></div></div></header><div class="c-wrap">${inner}</div>`;
+    app.innerHTML = `<header class="c-hdr"><div class="c-hdr-in"><a class="logo" href="#home"><span class="logo-t">오늘의파티룸</span><span class="logo-dot"></span></a><span class="pill pt">호스트센터</span><div class="who">${S.host ? `<a href="#inbox" class="inbox-link">응대함${S.inbox && S.inbox.total ? `<em>${S.inbox.total}</em>` : ''}</a><span>${h(S.host.name)}</span><a href="#support" class="inbox-link">운영팀 문의${S.supUnread ? `<em>${S.supUnread}</em>` : ''}</a><a href="#ai">AI 연결</a><a href="#account">계정</a><button type="button" data-act="logout">로그아웃</button>` : ''}<a href="/" target="_blank">사이트 보기</a></div></div></header><div class="c-wrap">${inner}</div>`;
     document.title = (title ? title + ' — ' : '') + '호스트센터';
   }
 
@@ -62,10 +63,10 @@
       <p class="hint">사업자 정보는 나중에 계정 화면에서 넣어도 돼요. 휴대폰 번호는 예약 문의를 받는 번호로 쓸 수 있어요.</p>
       <label class="inline"><input type="checkbox" name="agree" required> <span><a href="/terms" target="_blank">이용약관</a>과 <a href="/privacy" target="_blank">개인정보처리방침</a>에 동의합니다</span></label>`}
       <p class="msg"></p><button class="btn btn-p btn-lg" type="submit">${login ? '로그인' : '가입하고 시작하기'}</button></form>
-    <p class="switch">${login ? '아직 계정이 없나요? <a href="#signup">가입하기</a><br><a href="#forgot">비밀번호를 잊으셨나요?</a>' : '이미 계정이 있나요? <a href="#login">로그인</a>'}</p></div>`, login ? '로그인' : '가입');
+    <p class="switch">${login ? '아직 계정이 없나요? <a href="#signup">가입하기</a><br><a href="#forgot">비밀번호를 잊으셨나요?</a><br><span class="mini">가입이나 로그인이 잘 안 되면 <a href="/contact?c=host_join" target="_blank">1:1 문의</a>를 남겨 주세요.</span>' : '이미 계정이 있나요? <a href="#login">로그인</a><br><span class="mini">가입하다 막히면 <a href="/contact?c=host_join" target="_blank">1:1 문의</a>를 남겨 주세요.</span>'}</p></div>`, login ? '로그인' : '가입');
   }
   function renderForgot() {
-    const help = [CFG.contactKakao ? `<a href="${h(CFG.contactKakao)}" target="_blank" rel="noopener">카카오톡 문의</a>` : '', CFG.contactEmail && !/example\.com$/.test(CFG.contactEmail) ? `<a href="mailto:${h(CFG.contactEmail)}">${h(CFG.contactEmail)}</a>` : '', '<a href="/help" target="_blank">1:1 문의</a>'].filter(Boolean).join(' · ');
+    const help = [CFG.contactKakao ? `<a href="${h(CFG.contactKakao)}" target="_blank" rel="noopener">카카오톡 문의</a>` : '', CFG.contactEmail && !/example\.com$/.test(CFG.contactEmail) ? `<a href="mailto:${h(CFG.contactEmail)}">${h(CFG.contactEmail)}</a>` : '', '<a href="/contact?c=host_join" target="_blank">1:1 문의</a>'].filter(Boolean).join(' · ');
     shell(`<div class="auth-box"><h1>비밀번호 재설정</h1><p class="muted">가입할 때 쓴 이메일과 휴대폰 번호를 넣어 주세요. 운영팀이 확인한 뒤 가입하신 휴대폰으로 <b>비밀번호를 새로 정하는 링크</b>를 보내 드려요. 보통 하루 안에 보내 드려요.</p>
     <form class="form" data-form="forgot"><label>이메일<input name="email" type="email" required autocomplete="email"></label><label>휴대폰 번호<input name="phone" type="tel" inputmode="numeric" required placeholder="01012345678"></label>
     <p class="msg"></p><button class="btn btn-p btn-lg" type="submit">재설정 링크 요청하기</button></form>
@@ -73,7 +74,7 @@
   }
 
   /* ---------- 홈 ---------- */
-  async function loadMe() { const r = await api('/api/host/me'); S.host = r.host; S.spaces = r.spaces; S.settings = r.settings; S.inbox = r.inbox || S.inbox; return r; }
+  async function loadMe() { const r = await api('/api/host/me'); S.host = r.host; S.spaces = r.spaces; S.settings = r.settings; S.inbox = r.inbox || S.inbox; S.supUnread = r.support_unread || 0; return r; }
   async function renderHome() {
     await loadMe();
     const sp = S.spaces;
@@ -81,6 +82,7 @@
     const sumV = sp.reduce((a, s) => a + (s.vacant_n || 0), 0), sumD = sp.reduce((a, s) => a + (s.deal_n || 0), 0), sumC = sp.reduce((a, s) => a + (s.claim_n || 0), 0);
     const todo = [];
     const ib = S.inbox || {};
+    if (S.supUnread) todo.push(`<a class="todo hot" href="#support"><b>운영팀 답변 ${S.supUnread}건</b><span>남기신 문의에 답변이 도착했어요</span></a>`);
     if (ib.req) todo.push(`<a class="todo hot" href="#inbox/req"><b>예약 신청 ${ib.req}건</b><span>손님이 답을 기다리고 있어요. 가능 여부를 알려 주세요</span></a>`);
     if (ib.inq) todo.push(`<a class="todo hot" href="#inbox/inq"><b>문의 ${ib.inq}건</b><span>답변은 공간 화면에 공개되어 다음 손님도 참고해요</span></a>`);
     if (ib.rev) todo.push(`<a class="todo" href="#inbox/rev"><b>새 리뷰 ${ib.rev}건</b><span>답글을 남기면 공간 화면에 함께 보여요</span></a>`);
@@ -850,6 +852,50 @@
 
   /* ---------- 계정 ---------- */
   /* ---------- AI 연결 ---------- */
+  /* ---------- 운영팀 1:1 문의 ---------- */
+  const SUP_CATS = [['host_space', '공간 등록·검수'], ['host_edit', '사진·정보·요금 수정'], ['host_deal', '공실·특가 설정'], ['host_join', '계정·로그인'], ['partner', '제휴·제안'], ['other', '그 밖의 문의']];
+  const SUP_ST = { new: ['답변 대기', 'warn'], answered: ['답변 도착', 'ok'], closed: ['종료', ''] };
+  async function renderSupport(token) {
+    await loadMe();
+    if (token) {
+      const r = await api(`/api/support/t/${encodeURIComponent(token)}`);
+      const t = r.ticket;
+      S.supUnread = Math.max(0, (S.supUnread || 0) - (t.unread ? 1 : 0));
+      shell(`${adminBanner()}<div class="c-title"><h1>${h(t.subject || t.category_name)}</h1><span class="sub">${h(t.code)}</span><div class="right"><a class="btn btn-o" href="#support">목록</a></div></div>
+      <div class="panel"><p>${pill(SUP_ST, t.status)} <span class="mini">${h(t.category_name)}${t.space ? ` · ${h(t.space)}` : ''} · ${h(t.created_at)}</span></p>
+      <div class="tk-thread">${t.messages.map(m => `<div class="tk-msg ${m.author === 'admin' ? '' : 'me'}"><span class="mini">${m.author === 'admin' ? '오늘의파티룸 운영팀' : '나'} · ${h(m.created_at)}</span><p>${h(m.body)}</p></div>`).join('')}</div>
+      ${t.status === 'new' ? '<p class="hint">운영팀이 확인하고 있어요. 보통 하루 안에 답변을 드려요.</p>' : ''}</div>
+      <div class="panel"><h2>${t.status === 'closed' ? '다시 문의하기' : '이어서 묻기'}</h2><form class="form" data-sup-reply="${h(t.token)}"><textarea name="body" rows="4" required placeholder="${t.status === 'closed' ? '남기시면 이 문의가 다시 열려요.' : '더 궁금한 점이나 추가 정보를 적어 주세요.'}"></textarea><p class="msg"></p>
+      <div class="actions"><button class="btn btn-p" type="submit">보내기</button>${t.status !== 'closed' ? `<button type="button" class="btn btn-o" data-sup-close="${h(t.token)}">해결됐어요, 문의 종료</button>` : ''}</div></form></div>`, '운영팀 문의');
+      return;
+    }
+    const r = await api('/api/support');
+    const pre = new URLSearchParams(location.hash.split('?')[1] || '');
+    shell(`${adminBanner()}<div class="c-title"><h1>운영팀 문의</h1><span class="sub">등록·검수·사용법 무엇이든</span></div>
+    ${r.tickets.length ? `<div class="panel"><h2>내 문의 <span class="mini">${r.tickets.length}</span></h2><div class="tk-list">${r.tickets.map(t => `<a class="tk-row" href="#support/${h(t.token)}"><div class="tk-top">${pill(SUP_ST, t.status)} <b>${h(t.subject || t.category_name)}</b>${t.unread ? ' <span class="pill info">새 답변</span>' : ''}</div><span class="mini">${h(t.code)} · ${h(t.category_name)} · ${h(t.updated_at)}</span></a>`).join('')}</div></div>` : ''}
+    <div class="panel"><h2>새 문의 남기기</h2><p class="muted">남기신 문의는 운영팀이 확인하고 보통 하루 안에 답변드려요. 답변이 오면 이 화면과 홈의 '오늘 할 일'에 표시돼요.</p>
+    <form class="form" data-sup-new>
+      <label><span class="lb">어떤 문의인가요?</span><select name="category">${SUP_CATS.map(([k, l]) => `<option value="${k}"${pre.get('c') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      ${S.spaces.length ? `<label><span class="lb">관련 공간 <span class="mini">선택</span></span><select name="space"><option value="">공간과 관련 없음</option>${S.spaces.map(sp => `<option${pre.get('s') == sp.id ? ' selected' : ''}>${h(sp.name)}</option>`).join('')}</select></label>` : ''}
+      <label><span class="lb">내용</span><textarea name="body" rows="6" required minlength="5" placeholder="예: 사진을 올리면 '실패'라고 나와요. 아이폰으로 찍은 사진이에요."></textarea></label>
+      <p class="hint">답변은 이곳에서 확인할 수 있어요. 급한 일이면 휴대폰(${h(fmtPhone(S.host.phone) || '계정에서 등록')})으로 연락드릴 수 있어요.</p>
+      <p class="msg"></p><button class="btn btn-p btn-lg" type="submit">문의 보내기</button></form></div>`, '운영팀 문의');
+  }
+  document.addEventListener('submit', async e => {
+    const nf = e.target.closest('[data-sup-new]'), rf = e.target.closest('[data-sup-reply]');
+    if (!nf && !rf) return; e.preventDefault();
+    const f = nf || rf, fd = new FormData(f), btn = $('button[type=submit]', f), msg = $('.msg', f);
+    btn.disabled = true; msg.textContent = '';
+    try {
+      if (nf) { const r = await api('/api/support', { method: 'POST', body: Object.fromEntries(fd.entries()) }); toast('문의를 보냈어요. 답변이 오면 알려 드릴게요.'); location.hash = 'support/' + r.token; }
+      else { await api(`/api/support/t/${encodeURIComponent(rf.dataset.supReply)}`, { method: 'POST', body: { body: fd.get('body') } }); toast('보냈어요.'); renderSupport(rf.dataset.supReply); }
+    } catch (err) { msg.textContent = err.message; btn.disabled = false; }
+  });
+  document.addEventListener('click', async e => {
+    const c = e.target.closest('[data-sup-close]'); if (!c) return;
+    try { await api(`/api/support/t/${encodeURIComponent(c.dataset.supClose)}`, { method: 'POST', body: { action: 'close' } }); toast('문의를 종료했어요.'); renderSupport(c.dataset.supClose); } catch (err) { toast(err.message); }
+  });
+
   async function renderAi(created) {
     const r = await api('/api/host/agent-keys');
     const ex = (k) => `${r.mcp}/k/${k}`;

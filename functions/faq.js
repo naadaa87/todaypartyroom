@@ -15,7 +15,7 @@ export async function onRequestGet(context) {
     <p class="lead">파티룸을 찾을 때, 예약할 때, 공간을 올릴 때 많이 묻는 내용을 모았어요.</p>
     <div class="chips">${SITE_FAQ.map((c, i) => `<a class="chip" href="#faq-${i}">${esc(c.cat)}</a>`).join('')}</div>
     ${SITE_FAQ.map((c, i) => `<section class="faq" id="faq-${i}"><h2>${esc(c.cat)}</h2>${c.items.map(f => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}</section>`).join('')}
-    <p class="muted">찾는 답이 없나요? <a href="/community/qna">질문·답변 게시판</a>에 올리거나 <a href="/help">고객센터</a>로 알려 주세요.</p>
+    <p class="muted">찾는 답이 없나요? <a href="/community/qna">질문·답변 게시판</a>에 올리거나 <a href="/contact">1:1 문의</a>로 알려 주세요.</p>
   </div></section>${hostCta(settings)}`;
   return html(layout({
     settings, regions: p.regions, region: p.region, site,

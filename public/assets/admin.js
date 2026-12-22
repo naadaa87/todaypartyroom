@@ -17,7 +17,7 @@
   };
   const toast = m => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); };
   const pill = (map, k) => { const [t, c] = map[k] || [k, '']; return `<span class="pill ${c}">${t}</span>`; };
-  const NAV = [['dash', '대시보드'], ['kpi', 'KPI'], ['review', '검수'], ['spaces', '공간'], ['hosts', '호스트'], ['members', '회원'], ['community', '커뮤니티'], ['feedback', '리뷰·문의'], ['flags', '신고'], ['requests', '예약 신청'], ['intake', '입점·제휴·AI'], ['deals', '딜 모니터링'], ['reports', '고객센터 접수'], ['subs', '알림 구독'], ['regions', '지역'], ['themes', '테마'], ['articles', '가이드 글'], ['settings', '설정']];
+  const NAV = [['dash', '대시보드'], ['kpi', 'KPI'], ['review', '검수'], ['support', '1:1 문의'], ['spaces', '공간'], ['hosts', '호스트'], ['members', '회원'], ['community', '커뮤니티'], ['feedback', '리뷰·문의'], ['flags', '신고'], ['requests', '예약 신청'], ['intake', '입점·제휴·AI'], ['deals', '딜 모니터링'], ['reports', '고객센터 접수'], ['subs', '알림 구독'], ['regions', '지역'], ['themes', '테마'], ['articles', '가이드 글'], ['settings', '설정']];
 
   function shell(inner, cur) {
     app.innerHTML = `<header class="c-hdr"><div class="c-hdr-in"><a class="logo" href="#dash"><span class="logo-t">오늘의파티룸</span><span class="logo-dot"></span></a><span class="pill" style="background:var(--navy);color:#fff">관리자</span><div class="who">${S.admin ? `<span>${h(S.admin.name || S.admin.email)}</span><button type="button" data-act="logout">로그아웃</button>` : ''}<a href="/" target="_blank">사이트</a></div></div></header><div class="c-wrap">${S.admin ? `<nav class="a-nav">${NAV.map(([k, l]) => `<a href="#${k}" class="${k === cur ? 'on' : ''}">${l}</a>`).join('')}</nav>` : ''}${inner}</div>`;
@@ -32,7 +32,7 @@
       if (st.needs_setup) return renderSetup();
       return renderLogin();
     }
-    const views = { intake, dash, kpi, review, spaces, hosts, members, community, feedback, flags, requests, deals, reports, subs, regions, themes, articles, settings, space: spaceDetail, article: articleEdit };
+    const views = { support, ticket, intake, dash, kpi, review, spaces, hosts, members, community, feedback, flags, requests, deals, reports, subs, regions, themes, articles, settings, space: spaceDetail, article: articleEdit };
     try { await (views[name] || dash)(id); } catch (e) { shell(`<div class="panel"><p class="msg">${h(e.message)}</p></div>`, name); }
   }
   window.addEventListener('hashchange', route);
@@ -57,7 +57,7 @@
     const tv = vis[d.today] || {};
     const days = Object.keys(vis).sort();
     const bars = days.length ? (() => { const m = Math.max(1, ...days.map(k => vis[k].uv || 0)); return `<div class="bars">${days.map(k => `<i style="height:${Math.round((vis[k].uv || 0) / m * 100)}%" title="${k} 방문자 ${vis[k].uv || 0} · 페이지뷰 ${vis[k].pv || 0}"></i>`).join('')}</div>`; })() : '<p class="muted">아직 방문 기록이 없어요.</p>';
-    const todo = [[d.pending, '검수 대기 공간', '#review'], [d.resets, '비밀번호 재설정 요청', '#hosts'], [v.flags_open, '처리할 신고', '#flags'], [d.reports_open, '고객센터 접수', '#reports'], [v.req_new, '호스트 답변을 기다리는 예약 신청', '#requests'], [v.inq_open, '답변 없는 문의', '#feedback'], [v.apps_open, '확인할 입점 신청', '#intake'], [v.ptn_open, '새 제휴·협찬 제안', '#intake']].filter(x => x[0]);
+    const todo = [[d.support_new, '답변할 1:1 문의', '#support'], [d.pending, '검수 대기 공간', '#review'], [d.resets, '비밀번호 재설정 요청', '#hosts'], [v.flags_open, '처리할 신고', '#flags'], [d.reports_open, '고객센터 접수', '#reports'], [v.req_new, '호스트 답변을 기다리는 예약 신청', '#requests'], [v.inq_open, '답변 없는 문의', '#feedback'], [v.apps_open, '확인할 입점 신청', '#intake'], [v.ptn_open, '새 제휴·협찬 제안', '#intake']].filter(x => x[0]);
     shell(`<div class="c-title"><h1>대시보드</h1><div class="right"><a class="btn btn-o" href="#kpi">KPI 자세히</a></div></div>
     <div class="kpis"><div class="kpi pt"><b>${(tv.uv || 0).toLocaleString()}</b><span>오늘 방문자</span></div><div class="kpi"><b>${(tv.pv || 0).toLocaleString()}</b><span>오늘 페이지뷰</span></div><div class="kpi"><b>${live}</b><span>공개 공간</span></div><div class="kpi"><b>${d.pending}</b><span>검수 대기 <a href="#review">›</a></span></div>
     <div class="kpi"><b>${(v.users || 0).toLocaleString()}</b><span>회원 (7일 신규 ${v.users7 || 0})</span></div><div class="kpi"><b>${d.hosts.n}</b><span>호스트 (30일 신규 ${d.hosts.new30 || 0})</span></div><div class="kpi"><b>${v.req7 || 0}</b><span>7일 예약 신청</span></div><div class="kpi"><b>${d.claims.n || 0}</b><span>30일 특가 코드 (사용 ${d.claims.used || 0})</span></div></div>
@@ -307,6 +307,82 @@
       <div class="panel"><h2>DB 관리</h2><p class="mini" data-dbstate>상태 확인 중…</p><div class="actions"><button type="button" class="btn btn-o" data-db="install">DB 점검·업데이트</button><button type="button" class="btn btn-o" data-db="seed">샘플 데이터 넣기</button><button type="button" class="btn btn-o" data-db="remove_demo">샘플 데이터 삭제</button></div><p class="hint">DB 점검·업데이트는 빠진 테이블과 기본값만 채우고 기존 데이터는 건드리지 않습니다. 실제 오픈 전에는 샘플 데이터를 삭제하세요.</p></div>`, 'settings');
     try { const st = await api('/api/admin/install'); $('[data-dbstate]').textContent = `테이블 ${st.tables}개 · 관리자 ${st.admins}명 · 샘플 데이터 ${st.demo ? '있음' : '없음'} · 스키마 v${st.version}`; } catch (e) { $('[data-dbstate]').textContent = e.message; }
   }
+
+  /* ---- 1:1 문의 ---- */
+  const TK_ST = { new: ['답변 대기', 'warn'], answered: ['답변 완료', 'ok'], closed: ['종료', ''] };
+  const TPL = [
+    ['인사', '안녕하세요, 오늘의파티룸 운영팀입니다.\n\n'],
+    ['가입·등록', '호스트센터(partyroom.life/host/app)에서 가입한 뒤 \'공간 등록\'을 누르면 4단계로 등록할 수 있어요. 주소, 사진 3장 이상, 요금만 있으면 5분 안에 끝나요. 등록비와 수수료는 없습니다.'],
+    ['검수', '검수는 보통 하루 안에 끝나요. 결과는 호스트센터에 로그인하면 바로 보이고, 고칠 점이 있으면 메모로 알려 드려요. 메모대로 고친 뒤 \'검수 제출\'을 다시 눌러 주시면 됩니다.'],
+    ['사진', '사진은 한 번에 여러 장 고를 수 있고, 큰 사진은 자동으로 줄여서 올라가요. 그래도 안 올라가면 휴대폰 카메라 설정에서 사진 형식을 \'높은 호환성(JPG)\'으로 바꾸거나, 사진을 캡처해서 올려 주세요.'],
+    ['비밀번호', '로그인 화면의 \'비밀번호를 잊으셨나요?\'에서 요청해 주시면, 확인 후 가입하신 휴대폰으로 새 비밀번호를 정하는 링크를 보내 드려요.'],
+    ['마무리', '\n\n더 궁금한 점은 이 문의 화면에서 이어서 남겨 주세요. 감사합니다.'],
+  ];
+  async function support() {
+    const qs = new URLSearchParams(location.hash.split('?')[1] || '');
+    const st = qs.get('status') || 'new', q = qs.get('q') || '';
+    const r = await api(`/api/admin/support?status=${encodeURIComponent(st)}&q=${encodeURIComponent(q)}`);
+    const c = r.counts;
+    shell(`<div class="c-title"><h1>1:1 문의</h1><span class="sub">${st === 'new' ? '오래 기다린 순' : '최근 순'}</span></div>
+    <nav class="c-tabs">${[['new', '답변 대기', c.new], ['answered', '답변 완료', c.answered], ['closed', '종료', c.closed], ['all', '전체', c.all]].map(([k, l, n]) => `<a href="#support?status=${k}" class="${k === r.status ? 'on' : ''}">${l}${n ? `<em>${n}</em>` : ''}</a>`).join('')}</nav>
+    <form class="form tk-search" data-tk-search><input name="q" value="${h(q)}" placeholder="문의번호·이메일·이름·휴대폰·공간 이름으로 찾기"><button class="btn btn-o">찾기</button></form>
+    ${r.tickets.length ? `<div class="tk-list">${r.tickets.map(t => `<a class="tk-row" href="#ticket/${t.id}"><div class="tk-top">${pill(TK_ST, t.status)} <b>${h(t.subject || t.category_name)}</b>${t.last_author === 'user' && t.status !== 'closed' && t.msg_n > 1 ? ' <span class="pill info">추가 질문</span>' : ''}</div><p class="tk-prev">${h(t.last_body)}</p><span class="mini">${h(t.code)} · ${h(t.category_name)} · ${h(t.name || '이름 없음')} · ${h(t.email)}${t.host_name ? ` · 호스트 ${h(t.host_name)}` : ''}${t.space_ref ? ` · ${h(t.space_ref)}` : ''} · ${h(t.updated_at)}</span></a>`).join('')}</div>` : `<div class="panel"><p class="muted">${st === 'new' ? '답변할 문의가 없어요.' : '문의가 없어요.'}</p></div>`}`, 'support');
+  }
+  function shareBox(sh, t) {
+    const sms = sh.phone ? `sms:${sh.phone}?body=${encodeURIComponent(sh.text)}` : '';
+    const mail = sh.email ? `mailto:${sh.email}?subject=${encodeURIComponent(sh.subject)}&body=${encodeURIComponent(sh.text)}` : '';
+    return `<div class="panel reset-box tk-share"><h2>문의하신 분께 답변 소식을 알려 주세요</h2><p class="mini">메일·문자는 자동으로 나가지 않아요. 아래 버튼으로 보내 주세요.${t.host_id ? ' 호스트센터에는 답변 표시가 자동으로 떠요.' : ''}${t.user_id ? ' 회원 알림은 자동으로 보냈어요.' : ''}</p><textarea rows="3" readonly>${h(sh.text)}</textarea><div class="actions">${sms ? `<a class="btn btn-p" href="${h(sms)}">문자로 보내기</a>` : ''}${mail ? `<a class="btn btn-o" href="${h(mail)}">메일 쓰기</a>` : ''}<button type="button" class="btn btn-o" data-cp="${h(sh.text)}">안내 문구 복사</button><a class="btn btn-o" href="${h(sh.url)}" target="_blank">문의 화면 열기</a></div></div>`;
+  }
+  async function ticket(id) {
+    const r = await api(`/api/admin/support/${id}`);
+    const t = r.ticket;
+    const tel = p => { const d = String(p || ''); return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : d; };
+    shell(`<div class="c-title"><h1>${h(t.subject || t.category_name)}</h1><span class="sub">${h(t.code)}</span><div class="right"><a class="btn btn-o" href="#support">목록</a></div></div>
+    <div class="split tk-split"><div>
+      <div class="panel"><p>${pill(TK_ST, t.status)} <span class="mini">${h(t.category_name)} · 접수 ${h(t.created_at)}${t.space_ref ? ` · 공간: ${h(t.space_ref)}` : ''}</span></p>
+      <div class="tk-thread">${r.messages.map(m => `<div class="tk-msg ${m.author === 'admin' ? 'me' : ''}"><span class="mini">${m.author === 'admin' ? '운영팀' : h(t.name || '문의자')} · ${h(m.created_at)}</span><p>${h(m.body)}</p></div>`).join('')}</div></div>
+      <div data-tk-share></div>
+      <div class="panel"><h2>답변 쓰기</h2><div class="tk-tpl">${TPL.map(([l], i) => `<button type="button" class="chip" data-tpl="${i}">${h(l)}</button>`).join('')}</div>
+      <form class="form" data-tk-reply="${t.id}"><textarea name="body" rows="8" required placeholder="문의하신 분이 보는 답변이에요. 위 버튼으로 자주 쓰는 문구를 넣을 수 있어요."></textarea>
+      <label class="inline"><input type="checkbox" name="close"> <span>답변하고 문의 종료 (추가 질문이 없을 때)</span></label><p class="msg"></p>
+      <div class="actions"><button class="btn btn-p" type="submit">답변 등록</button></div></form></div>
+    </div><div>
+      <div class="panel"><h2>문의한 분</h2><table class="kv"><tbody>
+        <tr><th>이름</th><td>${h(t.name || '-')}</td></tr><tr><th>이메일</th><td>${t.email ? `<a href="mailto:${h(t.email)}">${h(t.email)}</a>` : '-'}</td></tr><tr><th>휴대폰</th><td>${t.phone ? `<a href="tel:${h(t.phone)}">${h(tel(t.phone))}</a>` : '-'}</td></tr>
+        ${r.host ? `<tr><th>호스트</th><td>${h(r.host.name)} <span class="mini">#${r.host.id} · 가입 ${h(String(r.host.created_at).slice(0, 10))}</span></td></tr><tr><th>공간</th><td>${r.spaces.map(s => `<a href="#space/${s.id}">${h(s.name)}</a> ${pill(STATUS, s.status)}`).join('<br>') || '아직 없음'}</td></tr>` : ''}
+        ${r.user ? `<tr><th>회원</th><td>${h(r.user.nickname)} <span class="mini">#${r.user.id}</span></td></tr>` : ''}
+      </tbody></table>
+      ${r.others.length ? `<p class="mini">같은 이메일의 다른 문의: ${r.others.map(o => `<a href="#ticket/${o.id}">${h(o.code)}</a> (${h(o.status_name)})`).join(', ')}</p>` : ''}</div>
+      <div class="panel"><h2>운영 메모 <span class="mini">문의한 분에게는 보이지 않아요</span></h2><form class="form" data-tk-note="${t.id}"><textarea name="note" rows="3">${h(t.admin_note || '')}</textarea><div class="actions"><button class="btn btn-o" type="submit">메모 저장</button></div></form></div>
+      <div class="panel"><h2>처리</h2><div class="actions">${t.status === 'closed' ? `<button type="button" class="btn btn-o" data-tk-act="reopen" data-id="${t.id}">다시 열기</button>` : `<button type="button" class="btn btn-o" data-tk-act="close" data-id="${t.id}">문의 종료</button>`}<button type="button" class="btn btn-o" data-tk-act="delete" data-id="${t.id}">스팸이라 삭제</button></div>
+      <p class="mini">답변 안내 문구를 다시 보내려면 <button type="button" class="linkbtn" data-tk-reshare>여기</button>를 누르세요.</p></div>
+    </div></div>`, 'support');
+    S.tkShare = { share: r.share, t };
+  }
+  document.addEventListener('click', async e => {
+    const tp = e.target.closest('[data-tpl]'); if (tp) { const ta = $('[data-tk-reply] textarea'); if (ta) { const v = TPL[Number(tp.dataset.tpl)][1]; const at = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, at) + v + ta.value.slice(at); ta.focus(); ta.selectionStart = ta.selectionEnd = at + v.length; } return; }
+    if (e.target.closest('[data-tk-reshare]') && S.tkShare) { $('[data-tk-share]').innerHTML = shareBox(S.tkShare.share, S.tkShare.t); $('[data-tk-share]').scrollIntoView({ block: 'center' }); return; }
+    const ab = e.target.closest('[data-tk-act]'); if (!ab) return;
+    const act = ab.dataset.tkAct;
+    if (act === 'delete' && !confirm('이 문의를 지울까요? 되돌릴 수 없어요.')) return;
+    try { await api(`/api/admin/support/${ab.dataset.id}`, { method: 'POST', body: { action: act } }); toast({ close: '종료했어요.', reopen: '다시 열었어요.', delete: '삭제했어요.' }[act]); if (act === 'delete') location.hash = 'support'; else route(); } catch (err) { toast(err.message); }
+  });
+  document.addEventListener('submit', async e => {
+    const sf = e.target.closest('[data-tk-search]'); if (sf) { e.preventDefault(); const q = new FormData(sf).get('q') || ''; location.hash = `support?status=all&q=${encodeURIComponent(q)}`; return; }
+    const nf = e.target.closest('[data-tk-note]'); if (nf) { e.preventDefault(); try { await api(`/api/admin/support/${nf.dataset.tkNote}`, { method: 'POST', body: { action: 'note', note: new FormData(nf).get('note') } }); toast('메모를 저장했어요.'); } catch (err) { toast(err.message); } return; }
+    const rf = e.target.closest('[data-tk-reply]'); if (!rf) return; e.preventDefault();
+    const fd = new FormData(rf), btn = $('button[type=submit]', rf), msg = $('.msg', rf);
+    btn.disabled = true; msg.textContent = '';
+    try {
+      const id = rf.dataset.tkReply;
+      const r = await api(`/api/admin/support/${id}`, { method: 'POST', body: { action: 'reply', body: fd.get('body'), close: !!fd.get('close') } });
+      const t = S.tkShare ? S.tkShare.t : {};
+      await ticket(id);
+      $('[data-tk-share]').innerHTML = shareBox(r.share, t);
+      $('[data-tk-share]').scrollIntoView({ block: 'center' });
+      toast('답변을 등록했어요.');
+    } catch (err) { msg.textContent = err.message; btn.disabled = false; }
+  });
 
   /* ---- 이벤트 ---- */
   const fd2obj = f => Object.fromEntries(new FormData(f).entries());

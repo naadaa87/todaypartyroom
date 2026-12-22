@@ -4,6 +4,7 @@ import { all, one, run, getSettings } from '../../../lib/db.js';
 import { json, err, readBody, todayStr, addDays, normalizePhone, isValidPhone } from '../../../lib/util.js';
 import { parsePattern, patternOpenCount, getVacancyMap, effStatus } from '../../../lib/availability.js';
 import { inboxCounts } from './inbox.js';
+import { unreadCount } from '../../../lib/support.js';
 export const onRequestGet = api(async (context) => {
   const host = await requireHost(context);
   const { env } = context;
@@ -31,7 +32,8 @@ export const onRequestGet = api(async (context) => {
     vacantN.set(s.id, n);
   }
   const inbox = await inboxCounts(env.DB, host.id);
-  return json({ ok: true, host, inbox, spaces: spaces.map(s => ({ ...s, vacant_n: vacantN.get(s.id) || 0, photo: (JSON.parse(s.photos_json || '[]')[0]) || null, open_cells: patternOpenCount(parsePattern(s.pattern_json)), has_ical: !!s.ical_url, pattern_json: undefined, ical_url: undefined })), today, settings: { holidays: settings.holidays, fee_text: settings.host_fee_text, trial_days: settings.trial_days, bank_account: settings.bank_account, amenities: settings.amenities, contact_kakao: settings.contact_kakao, contact_email: settings.contact_email } });
+  const support_unread = await unreadCount(env.DB, { host }).catch(() => 0);
+  return json({ ok: true, host, inbox, support_unread, spaces: spaces.map(s => ({ ...s, vacant_n: vacantN.get(s.id) || 0, photo: (JSON.parse(s.photos_json || '[]')[0]) || null, open_cells: patternOpenCount(parsePattern(s.pattern_json)), has_ical: !!s.ical_url, pattern_json: undefined, ical_url: undefined })), today, settings: { holidays: settings.holidays, fee_text: settings.host_fee_text, trial_days: settings.trial_days, bank_account: settings.bank_account, amenities: settings.amenities, contact_kakao: settings.contact_kakao, contact_email: settings.contact_email } });
 });
 export const onRequestPut = api(async (context) => {
   const host = await requireHost(context);

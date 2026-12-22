@@ -140,6 +140,34 @@
   const rf = $('[data-report-form]');
   if (rf) rf.onsubmit = async (e) => { e.preventDefault(); const fd = new FormData(rf); const m = $('[data-report-msg]', rf); try { await api('/api/report', { method: 'POST', body: Object.fromEntries(fd.entries()) }); rf.reset(); m.textContent = '접수했어요. 확인 후 연락드릴게요.'; } catch (err) { m.textContent = err.message; } };
 
+  /* ---- 1:1 문의 ---- */
+  const sf = $('[data-support-form]');
+  if (sf) sf.onsubmit = async (e) => {
+    e.preventDefault(); const m = $('[data-support-msg]', sf), btn = $('button[type=submit]', sf); m.textContent = '';
+    const o = Object.fromEntries(new FormData(sf).entries());
+    if (!o.category) { m.textContent = '문의 유형을 골라 주세요.'; sf.category.focus(); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email || '')) { m.textContent = '답변을 확인할 이메일을 적어 주세요.'; sf.email.focus(); return; }
+    if (String(o.body || '').trim().length < 5) { m.textContent = '문의 내용을 조금 더 적어 주세요.'; sf.body.focus(); return; }
+    if (sf.agree && !sf.agree.checked) { m.textContent = '개인정보 수집·이용에 동의해 주세요.'; return; }
+    btn.disabled = true; btn.textContent = '보내는 중…';
+    try {
+      const r = await api('/api/support', { method: 'POST', body: o });
+      const box = sf.closest('.sup-box');
+      box.innerHTML = `<div class="sup-done"><h2>문의를 받았어요</h2><p>문의번호 <b class="sup-code">${r.code}</b></p><p class="muted">운영팀이 확인하고 보통 하루 안에 답변드려요.${o.phone ? ' 답변이 등록되면 남겨 주신 휴대폰으로 알려 드려요.' : ''} 답변은 아래 버튼이나, 이 화면의 '내 문의 확인하기'에서 문의번호와 이메일로 볼 수 있어요.</p><div class="sup-act"><a class="btn btn-p" href="${r.url}">내 문의 보기</a><button type="button" class="btn btn-o" data-copy-link="${location.origin}${r.url}">링크 복사</button></div></div>`;
+      box.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    } catch (err) { m.textContent = err.message; btn.disabled = false; btn.textContent = '문의 보내기'; }
+  };
+  const lf = $('[data-support-lookup]');
+  if (lf) lf.onsubmit = async (e) => { e.preventDefault(); const m = $('[data-support-msg]', lf); m.textContent = ''; try { const r = await api('/api/support/lookup', { method: 'POST', body: Object.fromEntries(new FormData(lf).entries()) }); location.href = r.url; } catch (err) { m.textContent = err.message; } };
+  const rpf = $('[data-support-reply]');
+  if (rpf) rpf.onsubmit = async (e) => { e.preventDefault(); const m = $('[data-support-msg]', rpf), btn = $('button[type=submit]', rpf); m.textContent = ''; btn.disabled = true; try { await api('/api/support/t/' + rpf.dataset.supportReply, { method: 'POST', body: { body: new FormData(rpf).get('body') } }); location.reload(); } catch (err) { m.textContent = err.message; btn.disabled = false; } };
+  document.addEventListener('click', async e => {
+    const c = e.target.closest('[data-support-close]');
+    if (c) { try { await api('/api/support/t/' + c.dataset.supportClose, { method: 'POST', body: { action: 'close' } }); location.reload(); } catch (err) { toast(err.message); } return; }
+    const k = e.target.closest('[data-copy-link]');
+    if (k) { try { await navigator.clipboard.writeText(k.dataset.copyLink); k.textContent = '복사했어요'; } catch { prompt('이 링크를 저장해 두세요.', k.dataset.copyLink); } }
+  });
+
   /* ---- 목록 필터·정렬 ---- */
   $$('[data-filter-bar]').forEach(bar => {
     const grid = bar.nextElementSibling && bar.nextElementSibling.classList.contains('grid') ? bar.nextElementSibling : null; if (!grid) return;

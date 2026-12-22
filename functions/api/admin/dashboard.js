@@ -27,5 +27,6 @@ export const onRequestGet = api(async (context) => {
     all(db, `SELECT day, metric, n FROM kpi_daily WHERE day >= date(?, '-13 day') AND k = '' AND metric IN ('uv','pv')`, [today]),
   ]);
   const resets = await one(db, `SELECT COUNT(*) AS n FROM hosts WHERE reset_requested_at IS NOT NULL`).catch(() => ({ n: 0 }));
-  return json({ ok: true, resets: resets ? resets.n : 0, spaces, hosts, deals, claims, subs: subs.n, reports_open: reports.n, events: Object.fromEntries(events.map(e => [e.type, e.n])), pending: pending.n, recent, v2, visits: kp, today });
+  const sup = await one(db, `SELECT COUNT(*) AS n FROM support_tickets WHERE status = 'new'`).catch(() => ({ n: 0 }));
+  return json({ ok: true, support_new: sup ? sup.n : 0, resets: resets ? resets.n : 0, spaces, hosts, deals, claims, subs: subs.n, reports_open: reports.n, events: Object.fromEntries(events.map(e => [e.type, e.n])), pending: pending.n, recent, v2, visits: kp, today });
 });
