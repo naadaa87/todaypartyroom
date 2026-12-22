@@ -4,6 +4,18 @@ import { maybeRunAutomation } from '../lib/automation.js';
 import { canonicalRedirect, maybeBulkIndexNow } from '../lib/seo.js';
 import { allSitemapUrls } from './[[path]].js';
 import { discovery, linkHeader } from '../lib/discovery.js';
+import { cachePlan, readEdge, writeEdge, outEdge } from '../lib/edge-cache.js';
+
+/** 화면을 만들고 공통 헤더를 붙인다 */
+async function render(context, url) {
+  const res = await context.next();
+  const h = new Headers(res.headers);
+  h.set('x-content-type-options', 'nosniff');
+  if (!h.has('referrer-policy')) h.set('referrer-policy', 'strict-origin-when-cross-origin');
+  if (!h.has('cache-control')) h.set('cache-control', 'private, max-age=0, must-revalidate');
+  if ((h.get('content-type') || '').includes('text/html') && !h.has('link')) h.set('link', linkHeader());
+  return new Response(res.body, { status: res.status, headers: h });
+}
 export async function onRequest(context) {
   const { env, request } = context;
   const url = new URL(request.url);
@@ -19,15 +31,20 @@ export async function onRequest(context) {
     if (moved) return moved;
     const found = await discovery(context);
     if (found) return found;
-    const res = await context.next();
+    const plan = context.waitUntil ? cachePlan(request, url) : null;
+    const hit = plan ? await readEdge(url, plan) : null;
+    let res;
+    if (hit) {
+      res = outEdge(hit.res, hit.stale ? 'stale' : 'hit');
+      if (hit.stale) context.waitUntil(render(context, url).then(r => writeEdge(url, plan, r)).catch(e => console.error('refresh', e)));
+      else if (url.pathname.startsWith('/space/')) context.waitUntil(env.DB.prepare('UPDATE spaces SET views = views + 1 WHERE slug = ?').bind(decodeURIComponent(url.pathname.slice(7).replace(/\/$/, ''))).run().catch(() => {}));
+    } else {
+      res = await render(context, url);
+      if (plan) context.waitUntil(writeEdge(url, plan, res.clone()));
+    }
     if (context.waitUntil && !url.pathname.startsWith('/assets/')) context.waitUntil(maybeRunAutomation(env));
     if (context.waitUntil && request.method === 'GET' && (res.headers.get('content-type') || '').includes('text/html')) context.waitUntil(maybeBulkIndexNow(env, (site) => allSitemapUrls(context, site)));
-    const h = new Headers(res.headers);
-    h.set('x-content-type-options', 'nosniff');
-    h.set('referrer-policy', 'strict-origin-when-cross-origin');
-    if (!h.has('cache-control')) h.set('cache-control', 'private, max-age=0, must-revalidate');
-    if ((h.get('content-type') || '').includes('text/html') && !h.has('link')) h.set('link', linkHeader());
-    return new Response(res.body, { status: res.status, headers: h });
+    return res;
   } catch (e) {
     console.error(e);
     const isApi = url.pathname.startsWith('/api/');

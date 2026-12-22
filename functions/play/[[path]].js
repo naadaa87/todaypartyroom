@@ -58,6 +58,21 @@ ${findBand()}`;
   }));
 }
 
+// 도구별 쓰임새: 어떤 순간에 꺼내 쓰는지
+const USES = {
+  teams: ['처음 만난 사람이 많을 때 아는 사람끼리 뭉치지 않게 섞기', '요리·꾸미기·설거지 조 나누기', '게임이 한쪽으로 기울면 다시 섞기'],
+  order: ['노래 부르는 순서나 선물 고르는 순서 정하기', '자기소개를 누가 먼저 할지 정하기', '보드게임 첫 차례 정하기'],
+  pick: ['배달 받으러 갈 사람 뽑기', '마피아 게임 사회자나 술래 정하기', '마지막 케이크 한 조각의 주인 정하기'],
+  ladder: ['벌칙과 상품을 섞어 두근두근하게 나누기', '뒷정리 구역 나누기', '커피 살 사람 정하기'],
+  wheel: ['저녁 메뉴를 못 정할 때 후보를 넣고 돌리기', '생일 선물이나 소소한 상품 추첨', '다음에 할 게임 고르기'],
+  penalty: ['진 팀에게 가벼운 벌칙 주기', '어색한 분위기를 한 번에 풀기', '벌칙이 마음에 안 들면 한 번만 다시 돌리는 규칙 두기'],
+  dice: ['주사위를 잃어버린 보드게임 살리기', '숫자가 큰 사람이 먼저 하는 순서 정하기', '동전 던지기로 둘 중 하나 고르기'],
+  lots: ['입장 순서대로 번호를 주고 경품 추첨하기', '빙고 숫자 부르기', '좌석 번호 정하기'],
+  timer: ['스피드 퀴즈와 몸으로 말해요의 제한 시간 재기', '워크숍 발표 시간을 화면에 띄우기', '퇴실 30분 전 정리 시작 알리기'],
+  score: ['팀 대항전 점수를 TV에 띄워 함께 보기', '노래방 점수 대결 기록하기', '여러 게임 점수를 합쳐 최종 우승 팀 뽑기'],
+  yut: ['윷과 담요가 없을 때 말판만 놓고 바로 시작하기', '명절 가족 모임에서 아이도 함께 던지기', '여러 팀이 한 화면을 보며 진행하기'],
+  toast: ['송년회나 신년회에서 건배사를 부탁받았을 때', '돌아가며 한 사람씩 뽑아 읽기', '술 대신 음료로 건배할 때 분위기 띄우기'],
+};
 function toolPage(p, t) {
   const { settings, site } = p;
   const bc = breadcrumbs([{ name: '홈', href: '/' }, { name: '놀이터', href: '/play' }, { name: t.name, href: `/play/${t.slug}` }], site);
@@ -70,6 +85,7 @@ function toolPage(p, t) {
   <div class="pl-box" id="play"><div data-play="${t.slug}"></div></div>
   <h2 class="pl-h2">쓰는 방법</h2>
   <ol class="pl-steps">${t.how.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+  ${USES[t.slug] ? `<h2 class="pl-h2">이럴 때 꺼내 쓰세요</h2><ul class="tip-list">${USES[t.slug].map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
   ${related.length ? `<h2 class="pl-h2">이 도구를 쓰는 게임</h2><div class="chips">${related.map(g => `<a class="chip" href="/games/${g.slug}">${esc(g.name)}</a>`).join('')}</div>` : ''}
   ${faqHtml(faqs)}
   <h2 class="pl-h2">다른 도구</h2>

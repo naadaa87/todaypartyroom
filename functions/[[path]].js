@@ -3,7 +3,9 @@ import { pageCtx, areaCounts, countInRegion, liveSpaces, LIVE_SQL, LIVE_PARAMS }
 import { loadDeals, tick } from '../lib/deals.js';
 import { layout, dealCard, cardGrid, emptyState, sectionTitle, themeChips, hostCta, spaceCard, breadcrumbs, dateTabs, faqHtml, faqJsonLd } from '../lib/html.js';
 import { findRegionByPath, descendantAreaIds, regionUrl, regionPath, all } from '../lib/db.js';
-import { html, esc, won, parseJSON, todayStr } from '../lib/util.js';
+import { html, esc, won, parseJSON, todayStr, redirect } from '../lib/util.js';
+import { loadCombos, comboUrl, themeKw, shortRegion, THEME_GUIDES, themeGuideHtml, themeFaq, compareTable, answerBox, answerText, FACILITIES, COMBO_MIN } from '../lib/landing.js';
+import { themeImg, ogImage } from '../lib/media.js';
 import { onRequestGet as home } from './index.js';
 import { listSummary } from '../lib/seo.js';
 import { CAPACITIES } from './spaces.js';
@@ -24,6 +26,9 @@ export async function onRequestGet(context) {
   const p = await pageCtx(context);
   // 색인 알림(IndexNow) 소유 확인 파일: /{key}.txt
   if (parts.length === 1 && p.settings.indexnow_key && first === `${p.settings.indexnow_key}.txt`) return new Response(p.settings.indexnow_key, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  // 지역 + 모임: /seoul/birthday, /seoul/seodaemun/sinchon/game
+  const lastTheme = parts.length >= 2 && parts.length <= 4 ? p.themes.find(t => t.slug === parts[parts.length - 1]) : null;
+  if (lastTheme) { const r = findRegionByPath(p.regions, parts.slice(0, -1)); if (r) return regionTheme(p, r, lastTheme); }
   const region = findRegionByPath(p.regions, parts);
   if (!region || parts.length > 3) return notFound(p);
   return regionHub(p, region);
@@ -34,21 +39,74 @@ export function notFound(p) {
   return html(layout({ settings: p.settings, regions: p.regions, region: p.region, site: p.site, title: '페이지를 찾을 수 없어요 — ' + p.settings.site_name, noindex: true, body }), 404);
 }
 
+/** 지역 + 모임 화면. 등록 공간이 충분한 조합만 열고, 아니면 지역 화면으로 보낸다. */
+async function regionTheme(p, region, theme) {
+  const { settings, regions, site } = p;
+  const base = regionUrl(regions, region);
+  const [combos, spaces, deals] = await Promise.all([
+    loadCombos(p.db, regions),
+    liveSpaces(p.db, { areaIds: descendantAreaIds(regions, region), themeId: theme.id, sort: 'popular', limit: 100 }),
+    loadDeals(p.env, settings, { areaIds: descendantAreaIds(regions, region), themeId: theme.id, dateFilter: 'upcoming', limit: 8 }),
+  ]);
+  if (!combos.some(c => c.region.id === region.id && c.themeId === theme.id)) return redirect(base);
+  const kw = themeKw(theme), path = regionPath(regions, region);
+  const rn = shortRegion(region), label = `${rn} ${kw}`, url = comboUrl(regions, region, theme);
+  const bc = breadcrumbs([{ name: '홈', href: '/' }, ...path.map(r => ({ name: r.name, href: regionUrl(regions, r) })), { name: kw, href: url }], site);
+  const guide = region.level === 'area' ? AREA_GUIDES[region.slug] : null;
+  const areaN = new Map(); for (const s of spaces) if (s.region_name) areaN.set(s.region_name, (areaN.get(s.region_name) || 0) + 1);
+  const areas = [...areaN].sort((a, b) => b[1] - a[1]);
+  const big = [...spaces].sort((a, b) => b.capacity_max - a.capacity_max).slice(0, 3);
+  const faqs = [
+    { q: `${label} 장소로 쓸 파티룸은 어디에 있나요?`, a: `${areas.length > 1 ? `${areas.slice(0, 8).map(([n, c]) => `${n} ${c}곳`).join(', ')}이 있어요. ` : ''}${spaces.slice(0, 5).map(s => s.name).join(', ')}${spaces.length > 5 ? ' 등' : ''} ${spaces.length}곳을 비교할 수 있어요.` },
+    { q: `${label} 파티룸 요금은 얼마인가요?`, a: answerText(label, spaces) },
+    { q: `${rn}에서 인원이 많은 ${kw} 모임은 어디가 좋나요?`, a: `최대 인원으로 보면 ${big.map(s => `${s.name}(최대 ${s.capacity_max}명)`).join(', ')} 순으로 넓어요. 최대 인원은 들어갈 수 있는 한도이니, 앉을 자리 수는 호스트에게 한 번 더 확인하세요.` },
+    ...themeFaq(theme),
+  ];
+  const sameRegion = combos.filter(c => c.region.id === region.id && c.themeId !== theme.id);
+  const sameTheme = combos.filter(c => c.themeId === theme.id && c.region.id !== region.id);
+  const body = `<section class="sec sec-top"><div class="wrap">${bc.html}
+  <h1>${esc(label)} 파티룸 <em>${spaces.length}곳</em></h1>
+  <p class="lead">${esc((THEME_GUIDES[theme.slug] || {}).desc || theme.description || '')}</p>
+  ${answerBox(label, spaces)}
+  <div class="chips"><a class="chip" href="${base}">${esc(region.name)} 전체</a>${sameRegion.map(c => { const t = p.themes.find(x => x.id === c.themeId); return `<a class="chip" href="${comboUrl(regions, region, t)}">${esc(themeKw(t))}<b>${c.n}</b></a>`; }).join('')}</div>
+  ${deals.length ? `${sectionTitle('지금 할인 중인 곳')}${cardGrid(deals.map(c => dealCard(c, { regions })))}` : ''}
+  ${sectionTitle(`${esc(label)} 파티룸 전체`)}
+  ${cardGrid(spaces.map(s => spaceCard(s, s.min_price)), '')}
+  ${compareTable(`${label} 파티룸`, spaces, 20)}
+</div></section>
+${themeGuideHtml(theme, label)}
+${guide ? guideSection(region, guide) : ''}
+${sameTheme.length ? `<section class="sec"><div class="wrap">${sectionTitle(`다른 지역의 ${esc(kw)} 파티룸`)}<div class="chips">${sameTheme.map(c => `<a class="chip" href="${comboUrl(regions, c.region, theme)}">${esc(c.region.name)}<b>${c.n}</b></a>`).join('')}<a class="chip" href="/theme/${theme.slug}">전국</a></div></div></section>` : ''}
+<section class="sec"><div class="wrap">${faqHtml(faqs)}</div></section>
+${hostCta(settings)}`;
+  const pr = spaces.map(s => s.min_price).filter(Boolean);
+  return html(layout({
+    settings, regions, region, site, nav: 'regions',
+    title: `${label} 파티룸 ${spaces.length}곳 — 요금·인원 비교 | ${settings.site_name}`,
+    description: `${label} 장소로 쓰기 좋은 파티룸 ${spaces.length}곳을 비교하세요. ${pr.length ? `평일 ${won(Math.min(...pr))}부터, ` : ''}최대 ${big[0].capacity_max}명까지. ${areas.length > 1 ? `${areas.slice(0, 4).map(a => a[0]).join('·')} 등 동네별 ` : ''}요금표와 고르는 기준, 준비물까지 정리했어요.`,
+    keywords: `${label} 파티룸, ${label} 장소, ${rn} 파티룸, ${kw} 파티룸, ${rn} ${kw} 장소 추천, ${rn} 모임 장소`,
+    canonical: `${site}${url}`, og: { image: ogImage(site, themeImg(theme.slug)) },
+    jsonld: [bc.ld, faqJsonLd(faqs), { '@context': 'https://schema.org', '@type': 'ItemList', name: `${label} 파티룸`, numberOfItems: spaces.length, itemListElement: spaces.slice(0, 30).map((s, i) => ({ '@type': 'ListItem', position: i + 1, url: `${site}/space/${s.slug}`, name: s.name })) }],
+    body, extraHead: `<meta name="tpr-region" content="${region.id}">`,
+  }));
+}
+
 async function regionHub(p, region) {
   const { settings, regions, themes, site } = p;
   await tick(p.env);
   const d = p.url.searchParams.get('d') || 'today';
   const areaIds = descendantAreaIds(regions, region);
-  const counts = await areaCounts(p.db);
-  const live = countInRegion(regions, region, counts);
   const path = regionPath(regions, region);
   const url = regionUrl(regions, region);
-  const [today, tomorrow, week, spaces] = await Promise.all([
+  const [counts, combosAll, today, tomorrow, week, spaces] = await Promise.all([
+    areaCounts(p.db), loadCombos(p.db, regions),
     loadDeals(p.env, settings, { areaIds, dateFilter: 'today', types: ['TODAY', 'TOMORROW', 'TIME', 'HOT', 'FLASH'] }),
     loadDeals(p.env, settings, { areaIds, dateFilter: 'tomorrow', types: ['TODAY', 'TOMORROW', 'TIME', 'HOT', 'FLASH'] }),
     loadDeals(p.env, settings, { areaIds, dateFilter: 'upcoming', includeScheduled: true }),
     liveSpaces(p.db, { areaIds, limit: 100 }),
   ]);
+  const live = countInRegion(regions, region, counts);
+  const combos = combosAll.filter(c => c.region.id === region.id);
   const list = d === 'tomorrow' ? tomorrow : d === 'week' ? week : today;
   const bc = breadcrumbs([{ name: '홈', href: '/' }, ...path.map(r => ({ name: r.name, href: regionUrl(regions, r) }))], site);
   const prices = spaces.map(s => s.min_price).filter(Boolean);
@@ -59,7 +117,7 @@ async function regionHub(p, region) {
   const guide = region.level === 'area' ? AREA_GUIDES[region.slug] : null;
   const cityIntro = !region.parent_id ? CITY_GUIDES[region.slug] : '';
   const guided = regionGuided(regions, region);
-  const label = region.level === 'area' || !region.parent_id ? region.name : `${path[0].name} ${region.name}`;
+  const label = region.level === 'area' || !region.parent_id ? region.name : `${path[0].name} ${shortRegion(region)}`;
   const faqs = [
     ...customFaq,
     ...guideFaq(region.name, guide),
@@ -85,16 +143,18 @@ async function regionHub(p, region) {
   ${bc.html}
   <h1>${h1}</h1>
   <p class="lead">${esc(lead)}</p>
+  ${answerBox(label, spaces)}
   ${childChips}
   ${live ? dealBlock : noSpace}
 </div></section>
 ${live ? `<section class="sec"><div class="wrap">
   ${sectionTitle(`${esc(region.name)} 전체 파티룸 <small>${spaces.length}곳</small>`)}
-  ${listSummary(region.name, spaces)}
   ${cardGrid(spaces.map(s => spaceCard(s, s.min_price)), '')}
+  ${compareTable(`${label} 파티룸`, spaces, 20)}
 </div></section>` : ''}
 ${guide ? guideSection(region, guide) : guidedAreaList(regions, region, counts)}
-<section class="sec"><div class="wrap">${sectionTitle('용도별로 찾기')}${themeChips(themes, `/theme/`)}${sectionTitle('인원으로 찾기')}<div class="chips">${CAPACITIES.map(n => `<a class="chip" href="/capacity/${n}">${n}인 파티룸</a>`).join('')}</div></div></section>
+${combos.length ? `<section class="sec"><div class="wrap">${sectionTitle(`${esc(region.name)}에서 모임별로 찾기`)}<div class="chips">${combos.map(c => { const t = themes.find(x => x.id === c.themeId); return `<a class="chip" href="${comboUrl(regions, region, t)}">${esc(shortRegion(region))} ${esc(themeKw(t))} 파티룸<b>${c.n}</b></a>`; }).join('')}</div></div></section>` : ''}
+<section class="sec"><div class="wrap">${sectionTitle('용도별로 찾기')}${themeChips(themes, `/theme/`)}${sectionTitle('시설로 찾기')}<div class="chips">${FACILITIES.map(f => `<a class="chip" href="/with/${f.slug}">${esc(f.name)}</a>`).join('')}</div>${sectionTitle('인원으로 찾기')}<div class="chips">${CAPACITIES.map(n => `<a class="chip" href="/capacity/${n}">${n}인 파티룸</a>`).join('')}</div></div></section>
 ${siblings.length ? `<section class="sec"><div class="wrap">${sectionTitle('주변 지역')}<div class="chips">${siblings.slice(0, 10).map(c => `<a class="chip" href="${regionUrl(regions, regions.byId.get(c.id))}">${esc(c.name)}${countInRegion(regions, regions.byId.get(c.id), counts) ? `<b>${countInRegion(regions, regions.byId.get(c.id), counts)}</b>` : ''}</a>`).join('')}</div><p class="muted"><a href="/areas">전국 지역별 파티룸 안내 보기 →</a></p></div></section>` : ''}
 <section class="sec"><div class="wrap">${faqHtml(faqs)}</div></section>
 ${hostCta(settings)}`;
@@ -116,18 +176,25 @@ async function sitemap(context, name) {
   const today = todayStr();
   if (name === 'sitemap.xml') {
     const names = ['regions', 'spaces', 'themes', 'deals', 'magazine', 'community', 'play', 'pages'];
-    return xml(`${xmlHead}<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${names.map(n => `<sitemap><loc>${site}/sitemap-${n}.xml</loc><lastmod>${today}</lastmod></sitemap>`).join('')}</sitemapindex>`);
+    const [sp, ar] = await Promise.all([all(p.db, 'SELECT MAX(updated_at) AS u FROM spaces'), all(p.db, 'SELECT MAX(updated_at) AS u FROM articles WHERE published = 1')]);
+    const day = (r) => String((r[0] && r[0].u) || today).slice(0, 10);
+    const mod = { spaces: day(sp), regions: day(sp), themes: day(sp), magazine: day(ar), deals: today, community: today };
+    return xml(`${xmlHead}<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${names.map(n => `<sitemap><loc>${site}/sitemap-${n}.xml</loc>${mod[n] ? `<lastmod>${mod[n]}</lastmod>` : ''}</sitemap>`).join('')}</sitemapindex>`);
   }
   let urls = [];
   const counts = await areaCounts(p.db);
   if (name === 'sitemap-regions.xml') {
     urls = regions.rows.filter(r => r.indexable !== 0 && (countInRegion(regions, regions.byId.get(r.id), counts) >= p.settings.index_min_spaces || regionGuided(regions, regions.byId.get(r.id)))).map(r => ({ loc: site + regionUrl(regions, regions.byId.get(r.id)), freq: 'hourly', pri: r.level === 'area' ? '0.9' : '0.7' }));
+    urls.push(...(await loadCombos(p.db, regions)).map(c => ({ loc: site + comboUrl(regions, c.region, p.themes.find(t => t.id === c.themeId)), freq: 'daily', pri: '0.7' })));
     urls.unshift({ loc: site + '/', freq: 'hourly', pri: '1.0' });
   } else if (name === 'sitemap-spaces.xml') {
-    const rows = await all(p.db, `SELECT slug, updated_at FROM spaces s WHERE ${LIVE_SQL} AND s.host_id != 9001`, LIVE_PARAMS());
-    urls = rows.map(r => ({ loc: `${site}/space/${r.slug}`, lastmod: (r.updated_at || '').slice(0, 10), freq: 'daily', pri: '0.8' }));
+    const rows = await all(p.db, `SELECT slug, name, photos_json, updated_at FROM spaces s WHERE ${LIVE_SQL} AND s.host_id != 9001`, LIVE_PARAMS());
+    urls = rows.map(r => ({ loc: `${site}/space/${r.slug}`, lastmod: (r.updated_at || '').slice(0, 10), freq: 'daily', pri: '0.8', imgs: parseJSON(r.photos_json, []).map(x => String(x).replace('#keep', '')).filter(x => x && !x.endsWith('.svg')).slice(0, 10).map(x => x.startsWith('http') ? x : site + x) }));
   } else if (name === 'sitemap-themes.xml') {
     urls = p.themes.map(t => ({ loc: `${site}/theme/${t.slug}`, freq: 'daily', pri: '0.6' }));
+    urls.push(...FACILITIES.map(f => ({ loc: `${site}/with/${f.slug}`, freq: 'daily', pri: '0.7', am: f.am })));
+    const amN = await all(p.db, `SELECT amenities_json FROM spaces s WHERE ${LIVE_SQL}`, LIVE_PARAMS());
+    urls = urls.filter(u => !u.am || amN.filter(r => parseJSON(r.amenities_json, []).includes(u.am)).length >= 3);
   } else if (name === 'sitemap-deals.xml') {
     urls = ['today', 'tomorrow', 'time', 'hot', 'flash'].map(t => ({ loc: `${site}/deals/${t}`, freq: 'hourly', pri: '0.8' }));
     urls.push({ loc: `${site}/events`, freq: 'daily', pri: '0.6' });
@@ -145,12 +212,12 @@ async function sitemap(context, name) {
     urls = [['/games', 'weekly', '0.8'], ['/play', 'weekly', '0.8'], ['/room', 'monthly', '0.7'], ['/live', 'monthly', '0.7'], ['/prep', 'weekly', '0.7'], ['/planner', 'monthly', '0.7'], ['/invite', 'monthly', '0.7'], ['/together', 'daily', '0.7']].map(([u, freq, pri]) => ({ loc: site + u, freq, pri }));
     urls.push(...GAMES.map(g => ({ loc: `${site}/games/${g.slug}`, freq: 'monthly', pri: '0.7' })), ...TOOLS.map(t => ({ loc: `${site}/play/${t.slug}`, freq: 'monthly', pri: '0.6' })));
   } else if (name === 'sitemap-pages.xml') {
-    urls = [['/spaces', 'daily', '0.9'], ['/areas', 'weekly', '0.8'], ['/qna', 'weekly', '0.7'], ['/glossary', 'monthly', '0.6'], ['/en', 'monthly', '0.6'], ['/ranking', 'daily', '0.5'], ['/faq', 'monthly', '0.6'], ['/about', 'monthly', '0.5'], ['/host', 'monthly', '0.7'], ['/host/apply', 'monthly', '0.7'], ['/host/guide', 'weekly', '0.7'], ['/partners', 'monthly', '0.5'], ['/for-ai', 'weekly', '0.6'], ['/help', 'monthly', '0.3'], ['/contact', 'monthly', '0.3']].map(([u, freq, pri]) => ({ loc: site + u, freq, pri }));
+    urls = [['/spaces', 'daily', '0.9'], ['/price', 'daily', '0.8'], ['/areas', 'weekly', '0.8'], ['/qna', 'weekly', '0.7'], ['/glossary', 'monthly', '0.6'], ['/en', 'monthly', '0.6'], ['/ranking', 'daily', '0.5'], ['/faq', 'monthly', '0.6'], ['/about', 'monthly', '0.5'], ['/host', 'monthly', '0.7'], ['/host/apply', 'monthly', '0.7'], ['/host/guide', 'weekly', '0.7'], ['/partners', 'monthly', '0.5'], ['/for-ai', 'weekly', '0.6'], ['/help', 'monthly', '0.3'], ['/contact', 'monthly', '0.3']].map(([u, freq, pri]) => ({ loc: site + u, freq, pri }));
     // 공간이 기준보다 적은 인원별 페이지는 noindex 이므로 사이트맵에서 뺀다
     const capOk = await Promise.all(CAPACITIES.map(async n => (await liveSpaces(p.db, { people: n, sort: 'popular', limit: 120 })).length >= p.settings.index_min_spaces));
     urls.push(...CAPACITIES.filter((n, i) => capOk[i]).map(n => ({ loc: `${site}/capacity/${n}`, freq: 'daily', pri: '0.7' })));
   } else return new Response('not found', { status: 404 });
-  return xml(`${xmlHead}<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${u.loc}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}<changefreq>${u.freq}</changefreq><priority>${u.pri}</priority></url>`).join('')}</urlset>`);
+  return xml(`${xmlHead}<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${urls.some(u => u.imgs && u.imgs.length) ? ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"' : ''}>${urls.map(u => `<url><loc>${u.loc}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}<changefreq>${u.freq}</changefreq><priority>${u.pri}</priority>${(u.imgs || []).map(i => `<image:image><image:loc>${esc(i)}</image:loc></image:image>`).join('')}</url>`).join('')}</urlset>`);
 }
 
 

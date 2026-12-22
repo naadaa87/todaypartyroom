@@ -16,24 +16,23 @@ export async function onRequestGet(context) {
   const p = await pageCtx(context);
   const { settings, regions, themes, region, site } = p;
   await tick(p.env);
-  const counts = await areaCounts(p.db);
   const areaIds = region ? descendantAreaIds(regions, region) : null;
-  const [today, tomorrow, special] = await Promise.all([
+  const [counts, today, tomorrow, special, recent, articles, wanted, hot, rank, stat, themeLists] = await Promise.all([
+    areaCounts(p.db),
     loadDeals(p.env, settings, { areaIds, dateFilter: 'today', types: ['TODAY', 'TOMORROW', 'TIME', 'HOT', 'FLASH'], limit: 12 }),
     loadDeals(p.env, settings, { areaIds, dateFilter: 'tomorrow', types: ['TODAY', 'TOMORROW', 'TIME', 'HOT', 'FLASH'], limit: 12 }),
     loadDeals(p.env, settings, { areaIds, dateFilter: 'upcoming', types: ['TIME', 'HOT', 'FLASH'], includeScheduled: true, limit: 8 }),
-  ]);
-  const totalLive = [...counts.values()].reduce((a, b) => a + b, 0);
-  const scopeName = region ? region.name : '전국';
-  const scopeUrl = region ? regionUrl(regions, region) : '/deals/today';
-  const recent = await liveSpaces(p.db, { areaIds, limit: 8 });
-  const [articles, wanted, hot, rank, stat] = await Promise.all([
+    liveSpaces(p.db, { areaIds, limit: 8 }),
     all(p.db, 'SELECT slug, title, summary, category FROM articles WHERE published = 1 ORDER BY id LIMIT 6'),
     listPosts(p.db, { board: 'wanted', size: 4 }).then(r => r.rows),
     hotPosts(p.db, 5, 30),
     ranking(p.db, 'week', 5),
     all(p.db, `SELECT (SELECT COUNT(*) FROM users WHERE status = 'active') AS users, (SELECT COUNT(*) FROM posts WHERE status = 'ok') AS posts`).then(r => r[0] || {}),
+    Promise.all(themes.slice(0, 4).map(t => liveSpaces(p.db, { areaIds, themeId: t.id, limit: 10 }))),
   ]);
+  const totalLive = [...counts.values()].reduce((a, b) => a + b, 0);
+  const scopeName = region ? region.name : '전국';
+  const scopeUrl = region ? regionUrl(regions, region) : '/deals/today';
   const medal = (i) => ['🥇', '🥈', '🥉'][i] || `<b>${i + 1}</b>`;
   const realPhoto = (sp) => { const ph = String(photosOf(sp)[0]).replace('#keep', ''); return ph === PLACEHOLDER ? '' : ph; };
 
@@ -80,7 +79,7 @@ export async function onRequestGet(context) {
   const themeRows = [];
   for (const t of themes.slice(0, 8)) {
     if (themeRows.length >= 2) break;
-    const list = await liveSpaces(p.db, { areaIds, themeId: t.id, limit: 10 });
+    const list = themeLists[themes.indexOf(t)] || await liveSpaces(p.db, { areaIds, themeId: t.id, limit: 10 });
     if (list.length >= 2) themeRows.push({ t, list });
   }
 

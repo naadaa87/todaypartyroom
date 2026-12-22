@@ -94,10 +94,11 @@ export async function onRequestGet(context) {
 
   const bestDeal = (() => { let b = null; for (const c of deals) { if (c.type === 'EVENT' || c.scheduled) continue; const t = c.next; if (!b || t.price < b.t.price) b = { c, t }; } return b; })();
   const minBase = (() => { const pr = priceRange(slots); return pr ? pr[0] : 0; })();
+  const realPhotos = photos.filter(x => x && !x.endsWith('placeholder.svg')).map(x => x.startsWith('http') ? x : site + x);
   const jsonld = {
-    '@context': 'https://schema.org', '@type': 'LocalBusiness', name: s.name, url: `${site}/space/${s.slug}`, image: photos.filter(x => !x.startsWith('/assets')).map(x => x.startsWith('http') ? x : site + x),
+    '@context': 'https://schema.org', '@type': ['LocalBusiness', 'EventVenue'], '@id': `${site}/space/${s.slug}#place`, name: s.name, url: `${site}/space/${s.slug}`, image: realPhotos.slice(0, 10),
     description: s.intro || undefined,
-    address: s.address ? { '@type': 'PostalAddress', streetAddress: s.address, addressLocality: path[0]?.name, addressRegion: path[1]?.name, addressCountry: 'KR' } : undefined,
+    address: s.address ? { '@type': 'PostalAddress', streetAddress: s.address, addressRegion: path[0]?.name, addressLocality: path[1]?.name, addressCountry: 'KR' } : undefined,
     geo: s.lat && s.lng ? { '@type': 'GeoCoordinates', latitude: s.lat, longitude: s.lng } : undefined,
     maximumAttendeeCapacity: s.capacity_max,
     priceRange: (() => { const pr = priceRange(slots); return pr ? `${won(pr[0])} ~ ${won(pr[1])}` : undefined; })(),
@@ -105,7 +106,7 @@ export async function onRequestGet(context) {
     aggregateRating: rstat && rstat.n ? { '@type': 'AggregateRating', ratingValue: String(rstat.avg), reviewCount: rstat.n, bestRating: '5', worstRating: '1' } : undefined,
     review: reviews.slice(0, 5).map(r => ({ '@type': 'Review', reviewRating: { '@type': 'Rating', ratingValue: String(r.rating), bestRating: '5' }, author: { '@type': 'Person', name: r.nickname || '게스트' }, reviewBody: r.body.slice(0, 300), datePublished: String(r.created_at).slice(0, 10) })),
     telephone: s.booking_tel || undefined,
-    makesOffer: deals.filter(c => c.type !== 'EVENT').flatMap(c => c.targets.map(t => ({ '@type': 'Offer', name: `${t.slot.name} (${t.slot.start_time}~${t.slot.end_time}) ${TYPE_LONG[c.type]}`, price: String(t.price), priceCurrency: 'KRW', priceSpecification: { '@type': 'PriceSpecification', price: String(t.base), priceCurrency: 'KRW', name: '정가' }, availability: 'https://schema.org/LimitedAvailability', validFrom: t.startsAt + ':00+09:00', validThrough: t.endsAt + ':00+09:00', url: c.virtual ? `${site}/space/${s.slug}?deal=${c.id}` : `${site}/space/${s.slug}/deal/${c.id}` }))),
+    makesOffer: [...slots.filter(sl => sl.price_weekday).map(sl => ({ '@type': 'Offer', name: `${sl.name} (${sl.start_time}~${sl.end_time}) 평일`, price: String(sl.price_weekday), priceCurrency: 'KRW', url: `${site}/space/${s.slug}` })), ...deals.filter(c => c.type !== 'EVENT').flatMap(c => c.targets.map(t => ({ '@type': 'Offer', name: `${t.slot.name} (${t.slot.start_time}~${t.slot.end_time}) ${TYPE_LONG[c.type]}`, price: String(t.price), priceCurrency: 'KRW', priceSpecification: { '@type': 'PriceSpecification', price: String(t.base), priceCurrency: 'KRW', name: '정가' }, availability: 'https://schema.org/LimitedAvailability', validFrom: t.startsAt + ':00+09:00', validThrough: t.endsAt + ':00+09:00', url: c.virtual ? `${site}/space/${s.slug}?deal=${c.id}` : `${site}/space/${s.slug}/deal/${c.id}` })))],
   };
 
   const body = `
@@ -208,7 +209,7 @@ ${nearby.length ? `<section class="sec sf-row"><div class="wrap">${rowHead(`${es
     keywords: `${s.name}, ${region ? region.name + ' 파티룸, ' : ''}파티룸 대여, ${s.capacity_max}명 파티룸, ${amen.slice(0, 5).join(', ')}`,
     description: `${region ? region.name + ' ' : ''}${s.name}. ${slots.map(sl => `${sl.name} ${won(sl.price_weekday)}~`).join(', ')}. ${dealSummary}. 편의시설·요금·위치 안내.`,
     canonical: `${site}/space/${s.slug}`, noindex: preview || isSampleSpace(s),
-    og: { image: photos[0].startsWith('http') ? photos[0] : (photos[0].startsWith('/assets') ? `${site}/assets/og-default.png` : site + photos[0]) },
+    og: { image: realPhotos[0] || `${site}/assets/og-default.png`, alt: `${s.name} 사진` },
     jsonld: [bc.ld, jsonld, faqJsonLd(faqs)], body,
   }));
 }

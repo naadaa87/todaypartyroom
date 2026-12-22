@@ -570,3 +570,15 @@ a.tsale:hover{border-color:#181818}
 .qa-cat h2{font-size:19px;margin:0 0 8px}
 .qa-src{font-size:13px;color:var(--gray);margin-top:6px}
 .qa-src a{color:var(--point-ink)}
+
+/* 답변형 요약·비교표 */
+.answer{margin:16px 0;padding:16px 18px;background:#F7F7F8;border-left:3px solid var(--point);border-radius:0 12px 12px 0}
+.answer p{margin:0;font-size:15.5px;line-height:1.75;color:var(--ink);word-break:keep-all}
+.cmp-tbl caption,.price-tbl caption{caption-side:top;text-align:left;font-size:13px;color:var(--gray);padding:0 0 8px}
+.cmp-tbl tbody th,.price-tbl tbody th{background:none;font-size:14px;font-weight:600;min-width:120px}
+.cmp-tbl tbody th a,.price-tbl tbody th a{text-decoration:underline;text-underline-offset:3px}
+.cmp-tbl td{white-space:nowrap}.cmp-tbl td:last-child{white-space:normal;min-width:150px}
+.price-tbl td b{display:block;font-size:15px}.price-tbl td small{color:var(--gray);font-size:12px;white-space:nowrap}
+.ag-card ol{margin:0;padding-left:20px;font-size:14.5px;line-height:1.65}.ag-card ol li+li{margin-top:4px}
+.tip-list{margin:0;padding-left:20px;line-height:1.8;font-size:15px}
+.price-tbl td,.price-tbl thead th{white-space:nowrap}

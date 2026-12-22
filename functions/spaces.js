@@ -3,7 +3,7 @@ import { pageCtx, liveSpaces } from '../lib/page.js';
 import { layout, breadcrumbs, spaceCard, cardGrid, hostCta, faqHtml, faqJsonLd } from '../lib/html.js';
 import { descendantAreaIds, regionUrl } from '../lib/db.js';
 import { html, esc, toInt } from '../lib/util.js';
-import { listSummary } from '../lib/seo.js';
+import { answerBox, FACILITIES } from '../lib/landing.js';
 import { bump } from '../lib/kpi.js';
 
 export const CAPACITIES = [4, 6, 8, 10, 12, 15, 20, 30];
@@ -44,7 +44,8 @@ export async function onRequestGet(context) {
       <button class="btn btn-p" type="submit">찾기</button>${filtered ? '<a class="btn btn-o" href="/spaces">조건 지우기</a>' : ''}
     </form>
     <div class="chips">${CAPACITIES.map(n => `<a class="chip" href="/capacity/${n}">${n}명 파티룸</a>`).join('')}</div>
-    ${!filtered ? listSummary('전국', list) : ''}
+    <div class="chips">${FACILITIES.map(f => `<a class="chip" href="/with/${f.slug}">${esc(f.name)}</a>`).join('')}<a class="chip" href="/price">파티룸 가격 통계</a></div>
+    ${!filtered ? answerBox('전국', list) : ''}
     ${cardGrid(list.map(s => spaceCard(s, s.min_price)), `<div class="empty"><p>조건에 맞는 공간이 아직 없어요. 조건을 조금 넓히거나, 원하는 조건을 올려 호스트의 제안을 받아 보세요.</p><a class="btn btn-p" href="/community/write?board=wanted" data-need-login>파티룸 구해요 올리기</a><a class="btn btn-o" href="/spaces">전체 보기</a></div>`)}
     <div class="cmp-bar" data-cmp-bar hidden><span data-cmp-n></span><a class="btn btn-p btn-s" data-cmp-go href="/compare">비교하기</a><button type="button" class="link" data-cmp-clear>비우기</button></div>
   </div></section>

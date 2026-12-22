@@ -3,7 +3,7 @@ import { pageCtx, liveSpaces } from '../../lib/page.js';
 import { layout, breadcrumbs, spaceCard, cardGrid, hostCta, faqHtml, faqJsonLd, dealCard, sectionTitle } from '../../lib/html.js';
 import { loadDeals } from '../../lib/deals.js';
 import { html, esc, won } from '../../lib/util.js';
-import { listSummary } from '../../lib/seo.js';
+import { compareTable, answerBox } from '../../lib/landing.js';
 import { CAPACITIES } from '../spaces.js';
 import { notFound } from '../[[path]].js';
 
@@ -27,10 +27,11 @@ export async function onRequestGet(context) {
     <h1>${n}명 파티룸 <em>${list.length}곳</em></h1>
     <p class="lead">${n}명이 함께 쓰기 알맞은 파티룸만 모았어요. 기준 인원 ${n}명 이하, 최대 인원 ${n}명 이상인 공간이에요.</p>
     <div class="chips">${CAPACITIES.map(c => `<a class="chip${c === n ? ' on' : ''}" href="/capacity/${c}">${c}명</a>`).join('')}</div>
-    ${listSummary(`${n}명`, list)}
+    ${answerBox(`${n}명이 쓸 수 있는`, list)}
     ${deals.length ? `${sectionTitle('지금 할인 중인 곳')}${cardGrid(deals.map(c => dealCard(c, { regions })))}` : ''}
     ${sectionTitle(`${n}명 파티룸 전체`)}
     ${cardGrid(list.map(s => spaceCard(s, s.min_price)), `<div class="empty"><p>${n}명에 맞는 공간이 아직 없어요. 원하는 조건을 올려 호스트의 제안을 받아 보세요.</p><a class="btn btn-p" href="/community/write?board=wanted" data-need-login>파티룸 구해요 올리기</a></div>`)}
+    ${compareTable(`${n}명 파티룸`, list, 20)}
   </div></section>
   <section class="sec"><div class="wrap">${faqHtml(faqs)}</div></section>${hostCta(settings)}`;
   return html(layout({

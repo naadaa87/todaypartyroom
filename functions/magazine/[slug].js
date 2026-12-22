@@ -37,7 +37,7 @@ export async function onRequestGet(context) {
   const deals = region ? await loadDeals(p.env, settings, { areaIds: [region.id], dateFilter: 'upcoming', limit: 6 }) : [];
   const faqs = parseJSON(a.faq_json, []);
   const CAT = { guide: '가이드', tip: '이용 팁', host: '호스트', region: '지역', report: '리포트' };
-  const more = await all(p.db, 'SELECT slug, title, summary, category FROM articles WHERE published = 1 AND slug != ? ORDER BY (category = ?) DESC, id LIMIT 4', [a.slug, a.category]);
+  const more = await all(p.db, 'SELECT slug, title, summary, category FROM articles WHERE published = 1 AND slug != ? ORDER BY (category = ?) DESC, (id > ?) DESC, id LIMIT 4', [a.slug, a.category, a.id]);
   const bc = breadcrumbs(a.category === 'host' ? [{ name: '홈', href: '/' }, { name: '호스트 안내', href: '/host' }, { name: '운영 가이드', href: '/host/guide' }, { name: a.title, href: `/magazine/${a.slug}` }] : [{ name: '홈', href: '/' }, { name: '가이드', href: '/magazine' }, { name: a.title, href: `/magazine/${a.slug}` }], site);
   const body = `<article class="sec sec-top"><div class="wrap narrow">${bc.html}<h1>${esc(a.title)}</h1><p class="muted">${esc(CAT[a.category] || a.category)} · ${esc((a.updated_at || '').slice(0, 10))} 고침 · ${esc(settings.site_name)} 편집팀</p>
   ${a.summary ? `<p class="lead">${esc(a.summary)}</p>` : ''}
