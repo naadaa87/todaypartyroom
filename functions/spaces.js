@@ -3,6 +3,7 @@ import { pageCtx, liveSpaces } from '../lib/page.js';
 import { layout, breadcrumbs, spaceCard, cardGrid, hostCta, faqHtml, faqJsonLd } from '../lib/html.js';
 import { descendantAreaIds, regionUrl } from '../lib/db.js';
 import { html, esc, toInt } from '../lib/util.js';
+import { diningCard } from '../lib/venues.js';
 import { answerBox, FACILITIES } from '../lib/landing.js';
 import { bump } from '../lib/kpi.js';
 
@@ -19,6 +20,7 @@ export async function onRequestGet(context) {
   const region = regionId ? regions.byId.get(regionId) : null;
   const filtered = !!(q || region || people || budget || theme || amenity);
   const list = await liveSpaces(p.db, { areaIds: region ? descendantAreaIds(regions, region) : null, themeId: theme ? theme.id : null, people, maxPrice: budget, amenity, q, sort, limit: 120 });
+  const dining = q ? await liveSpaces(p.db, { dining: true, q, areaIds: region ? descendantAreaIds(regions, region) : null, people, limit: 12 }) : [];
   if (q && context.waitUntil) context.waitUntil(Promise.all([bump(p.db, 'search'), bump(p.db, 'q', q.toLowerCase())]));
   const areas = regions.rows.filter(r => r.level !== 'area' ? r.level === 'district' : true);
   const opt = (v, l, cur) => `<option value="${esc(v)}" ${String(cur) === String(v) ? 'selected' : ''}>${esc(l)}</option>`;
@@ -47,6 +49,7 @@ export async function onRequestGet(context) {
     <div class="chips">${FACILITIES.map(f => `<a class="chip" href="/with/${f.slug}">${esc(f.name)}</a>`).join('')}<a class="chip" href="/price">파티룸 가격 통계</a></div>
     ${!filtered ? answerBox('전국', list) : ''}
     ${cardGrid(list.map(s => spaceCard(s, s.min_price)), `<div class="empty"><p>조건에 맞는 공간이 아직 없어요. 조건을 조금 넓히거나, 원하는 조건을 올려 호스트의 제안을 받아 보세요.</p><a class="btn btn-p" href="/community/write?board=wanted" data-need-login>파티룸 구해요 올리기</a><a class="btn btn-o" href="/spaces">전체 보기</a></div>`)}
+    ${dining.length ? `<div class="sec-h"><h2>단체 모임 식당·카페 <em>${dining.length}곳</em></h2></div>${cardGrid(dining.map(s => diningCard(s)), '')}` : ''}
     <div class="cmp-bar" data-cmp-bar hidden><span data-cmp-n></span><a class="btn btn-p btn-s" data-cmp-go href="/compare">비교하기</a><button type="button" class="link" data-cmp-clear>비우기</button></div>
   </div></section>
   <section class="sec"><div class="wrap">${faqHtml(faqs)}</div></section>

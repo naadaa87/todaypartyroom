@@ -28,5 +28,6 @@ export const onRequestGet = api(async (context) => {
   ]);
   const resets = await one(db, `SELECT COUNT(*) AS n FROM hosts WHERE reset_requested_at IS NOT NULL`).catch(() => ({ n: 0 }));
   const sup = await one(db, `SELECT COUNT(*) AS n FROM support_tickets WHERE status = 'new'`).catch(() => ({ n: 0 }));
-  return json({ ok: true, support_new: sup ? sup.n : 0, resets: resets ? resets.n : 0, spaces, hosts, deals, claims, subs: subs.n, reports_open: reports.n, events: Object.fromEntries(events.map(e => [e.type, e.n])), pending: pending.n, recent, v2, visits: kp, today });
+  const grp = await one(db, `SELECT COUNT(*) AS n FROM group_requests WHERE status = 'open' AND date >= date('now', '+9 hours')`).catch(() => ({ n: 0 }));
+  return json({ ok: true, support_new: sup ? sup.n : 0, group_open: grp ? grp.n : 0, resets: resets ? resets.n : 0, spaces, hosts, deals, claims, subs: subs.n, reports_open: reports.n, events: Object.fromEntries(events.map(e => [e.type, e.n])), pending: pending.n, recent, v2, visits: kp, today });
 });

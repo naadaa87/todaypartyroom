@@ -11,7 +11,7 @@ export async function onRequestGet(context) {
   const f = facilityOf(context.params.slug);
   if (!f) return notFound(p);
   const { settings, regions, site } = p;
-  const list = await liveSpaces(p.db, { amenity: f.am, sort: 'popular', limit: 120 });
+  const list = await liveSpaces(p.db, { amenity: f.am, minCap: f.cap, sort: 'popular', limit: 120 });
   const url = `${site}/with/${f.slug}`;
   const bc = breadcrumbs([{ name: '홈', href: '/' }, { name: '파티룸 찾기', href: '/spaces' }, { name: f.name, href: `/with/${f.slug}` }], site);
   const areas = [...new Set(list.map(s => s.region_name).filter(Boolean))];
@@ -24,7 +24,7 @@ export async function onRequestGet(context) {
   <h1>${esc(f.name)} <em>${list.length}곳</em></h1>
   <p class="lead">${esc(f.lead)}</p>
   <div class="chips">${FACILITIES.map(x => `<a class="chip${x === f ? ' on' : ''}" href="/with/${x.slug}">${esc(x.short)}</a>`).join('')}</div>
-  ${answerBox(f.short + (f.slug === 'pet' ? '' : ' 이용 가능한'), list)}
+  ${answerBox(f.ans || f.short + (f.slug === 'pet' ? '' : ' 이용 가능한'), list)}
   ${sectionTitle(`${esc(f.name)} 전체`)}
   ${cardGrid(list.map(s => spaceCard(s, s.min_price)), '<div class="empty"><p>아직 등록된 공간이 없어요.</p><a class="btn btn-p" href="/spaces">파티룸 전체 보기</a></div>')}
   ${compareTable(f.name, list, 20)}

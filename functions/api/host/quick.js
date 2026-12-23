@@ -6,6 +6,7 @@ import { api, requireHost, HttpError } from '../../../lib/auth.js';
 import { one, all, run, insertId, getRegions, getSettings } from '../../../lib/db.js';
 import { json, readBody, toInt, toWon, clamp, parseJSON, won } from '../../../lib/util.js';
 import { ownSpace, serializeSpace, checkReady, pickSpaceFields, defaultSlug } from '../../../lib/host-api.js';
+import { isDining, venueType, diningDraft, groupIssues, DINING_AMENITIES, VENUES } from '../../../lib/venues.js';
 import { romanize } from '../../../lib/romanize.js';
 import { onRequestPut as slotsPut } from './spaces/[id]/slots.js';
 import { onRequestPost as submitPost } from './spaces/[id]/submit.js';
@@ -88,11 +89,12 @@ async function drafts(db, s, slots) {
   const region = s.region_id ? await one(db, 'SELECT r.name, g.name AS gu FROM regions r LEFT JOIN regions g ON g.id = r.parent_id WHERE r.id = ?', [s.region_id]) : null;
   const themes = await all(db, 'SELECT t.name FROM themes t JOIN space_themes st ON st.theme_id = t.id WHERE st.space_id = ?', [s.id]);
   const am = parseJSON(s.amenities_json, []);
+  if (isDining(s.venue_type)) return diningDraft(s, region, am);
   const where = region ? `${region.gu ? region.gu + ' ' : ''}${region.name}` : '';
-  const intro = [region ? region.name : '', `최대 ${s.capacity_max}명`, am.slice(0, 2).join('·')].filter(Boolean).join(' · ') + ' 파티룸';
+  const intro = [region ? region.name : '', `최대 ${s.capacity_max}명`, am.slice(0, 2).join('·')].filter(Boolean).join(' · ') + (s.venue_type === 'lounge' ? ' 라운지' : ' 파티룸');
   const fit = themes.length ? themes.map(t => t.name.replace('·', ', ')).slice(0, 3).join(', ') : '생일파티, 친구 모임, 작은 회식';
   const lines = [
-    `${josa(s.name, '은', '는')} ${where ? where + '에 있는 ' : ''}파티룸입니다. 최대 ${s.capacity_max}명까지 쓸 수 있어 ${fit} 같은 모임에 잘 맞습니다.`,
+    `${josa(s.name, '은', '는')} ${where ? where + '에 있는 ' : ''}${s.venue_type === 'lounge' ? '라운지·세미나 공간' : '파티룸'}입니다. 최대 ${s.capacity_max}명까지 쓸 수 있어 ${fit} 같은 모임에 잘 맞습니다.`,
     am.length ? `공간에는 ${josa(am.slice(0, 8).join(', '), '이', '가')} 준비되어 있습니다.` : '',
     slots.length ? `이용 시간은 ${slots.map(x => `${x.name}(${x.start_time}~${x.end_time})`).join(', ')}이고, 평일 ${won(Math.min(...slots.map(x => x.price_weekday)))}부터 이용할 수 있습니다.` : '',
     '요금과 비는 시간은 오늘의파티룸에서 바로 확인할 수 있고, 비어 있는 날에는 전날·당일 할인이 열립니다. 예약 전 궁금한 점은 문의나 예약 신청으로 남겨 주세요.',
@@ -122,7 +124,7 @@ export const onRequestGet = api(async (context) => {
   if (q.suggest) return json({ ok: true, ...(await suggestRegion(context.env.DB, q)) });
   const settings = await getSettings(context.env.DB);
   const themes = await all(context.env.DB, 'SELECT id, name, icon FROM themes ORDER BY sort, id');
-  const base = { ok: true, host_phone: host.phone || '', amenities: Array.isArray(settings.amenities) ? settings.amenities : parseJSON(settings.amenities, []), themes };
+  const base = { ok: true, host_phone: host.phone || '', dining_amenities: DINING_AMENITIES, venues: Object.entries(VENUES).map(([k, v]) => [k, v.name]), amenities: Array.isArray(settings.amenities) ? settings.amenities : parseJSON(settings.amenities, []), themes };
   if (!q.space_id) return json(base);
   return json({ ...base, ...(await state(context.env, host, q.space_id)) });
 });
@@ -147,6 +149,7 @@ export const onRequestPost = api(async (context) => {
     if (!toInt(b.capacity_max, 0)) throw new HttpError('최대 인원을 적어 주세요.');
     const regionId = await ensureRegion(db, b);
     const f = pickSpaceFields({ name, address, address_detail: b.address_detail || '', amenities: Array.isArray(b.amenities) ? b.amenities : [] });
+    f.venue_type = venueType(b.venue_type);
     f.region_id = regionId; f.capacity_max = max; f.capacity_std = Math.min(max, clamp(toInt(b.capacity_std, Math.min(4, max)), 1, 500));
     if (!id) {
       const n = await one(db, "SELECT COUNT(*) AS n FROM spaces WHERE host_id = ? AND status = 'draft'", [host.id]);
@@ -173,16 +176,25 @@ export const onRequestPost = api(async (context) => {
   }
 
   if (b.step === 'price') {
+    const sp = await one(db, 'SELECT venue_type FROM spaces WHERE id = ?', [id]);
+    const dining = isDining(sp.venue_type);
     const people = clamp(toInt(b.base_people, 4), 1, 500), extra = Math.max(0, toWon(b.extra_fee, 0));
-    const slots = (Array.isArray(b.slots) ? b.slots : []).slice(0, 6).map(x => ({ id: x.id || '', name: String(x.name || '').trim(), kind: x.kind === 'hourly' ? 'hourly' : 'package', start_time: x.start_time, end_time: x.end_time, price_weekday: toWon(x.price_weekday, 0), price_weekend: toWon(x.price_weekend || x.price_weekday, 0), price_fri: '', price_sun: '', base_people: people, extra_fee: extra }));
+    const slots = (Array.isArray(b.slots) ? b.slots : []).slice(0, 6).filter(x => !dining || String(x.price_weekday || '').trim()).map(x => ({ id: x.id || '', name: String(x.name || '').trim(), kind: x.kind === 'hourly' ? 'hourly' : 'package', start_time: x.start_time, end_time: x.end_time, price_weekday: toWon(x.price_weekday, 0), price_weekend: toWon(x.price_weekend || x.price_weekday, 0), price_fri: '', price_sun: '', base_people: people, extra_fee: extra }));
+    // 식음료 매장은 단체 메뉴가 기본이고, 대관 요금은 있을 때만 받는다
+    if (dining && !slots.length) await run(db, 'UPDATE slots SET active = 0 WHERE space_id = ?', [id]);
+    else {
     const r = await forward(context, slotsPut, `/api/host/spaces/${id}/slots`, 'PUT', { slots }, { id: String(id) });
     if (r.status >= 400 || r.d.ok === false) throw new HttpError(r.d.error || '요금을 저장하지 못했어요.', r.status);
+    }
     const tel = b.use_phone ? host.phone : String(b.booking_tel || '').trim();
-    const ch = pickSpaceFields({ booking_tel: tel, booking_url: String(b.booking_url || '').trim(), booking_kakao: String(b.booking_kakao || '').trim() });
+    const ch = pickSpaceFields({ booking_tel: tel, booking_url: String(b.booking_url || '').trim(), booking_kakao: String(b.booking_kakao || '').trim(), ...(dining ? { group: b.group || {} } : {}) });
     if (!ch.booking_tel && !ch.booking_url && !ch.booking_kakao) throw new HttpError('예약 받을 곳을 하나는 정해 주세요. 휴대폰으로 받기를 켜 두면 가장 간단해요.');
     ch.booking_type = ch.booking_url ? 'link' : ch.booking_kakao ? 'kakao' : 'tel';
     const cap = await one(db, 'SELECT capacity_max FROM spaces WHERE id = ?', [id]);
-    ch.capacity_std = Math.min(people, cap.capacity_max || people);
+    const g0 = dining ? parseJSON(ch.group_json, {}) : null;
+    if (g0) { const iss = groupIssues({ group_json: ch.group_json }); if (iss.length) throw new HttpError(iss[0]); }
+    if (g0 && g0.min_people > cap.capacity_max) throw new HttpError('단체 최소 인원이 최대 인원보다 많아요.');
+    ch.capacity_std = Math.min(g0 ? (g0.min_people || 1) : people, cap.capacity_max || people);
     const keys = Object.keys(ch);
     await run(db, `UPDATE spaces SET ${keys.map(k => `${k} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`, [...keys.map(k => ch[k]), id]);
     return json({ ok: true, space_id: id, ...(await state(env, host, id)) });

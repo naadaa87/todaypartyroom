@@ -1,9 +1,10 @@
 // 루트 캐치올: 지역 허브(/seoul/mapo/hongdae), sitemap.xml, 404
-import { pageCtx, areaCounts, countInRegion, liveSpaces, LIVE_SQL, LIVE_PARAMS } from '../lib/page.js';
+import { pageCtx, areaCounts, countInRegion, liveSpaces, LIVE_SQL, LIVE_ANY_SQL, DINING_SQL, LIVE_PARAMS } from '../lib/page.js';
 import { loadDeals, tick } from '../lib/deals.js';
 import { layout, dealCard, cardGrid, emptyState, sectionTitle, themeChips, hostCta, spaceCard, breadcrumbs, dateTabs, faqHtml, faqJsonLd } from '../lib/html.js';
 import { findRegionByPath, descendantAreaIds, regionUrl, regionPath, all } from '../lib/db.js';
 import { html, esc, won, parseJSON, todayStr, redirect } from '../lib/util.js';
+import { diningCard } from '../lib/venues.js';
 import { loadCombos, comboUrl, themeKw, shortRegion, THEME_GUIDES, themeGuideHtml, themeFaq, compareTable, answerBox, answerText, FACILITIES, COMBO_MIN } from '../lib/landing.js';
 import { themeImg, ogImage } from '../lib/media.js';
 import { onRequestGet as home } from './index.js';
@@ -98,7 +99,8 @@ async function regionHub(p, region) {
   const areaIds = descendantAreaIds(regions, region);
   const path = regionPath(regions, region);
   const url = regionUrl(regions, region);
-  const [counts, combosAll, today, tomorrow, week, spaces] = await Promise.all([
+  const [dining, counts, combosAll, today, tomorrow, week, spaces] = await Promise.all([
+    liveSpaces(p.db, { dining: true, areaIds, sort: 'popular', limit: 12 }),
     areaCounts(p.db), loadCombos(p.db, regions),
     loadDeals(p.env, settings, { areaIds, dateFilter: 'today', types: ['TODAY', 'TOMORROW', 'TIME', 'HOT', 'FLASH'] }),
     loadDeals(p.env, settings, { areaIds, dateFilter: 'tomorrow', types: ['TODAY', 'TOMORROW', 'TIME', 'HOT', 'FLASH'] }),
@@ -154,6 +156,7 @@ ${live ? `<section class="sec"><div class="wrap">
 </div></section>` : ''}
 ${guide ? guideSection(region, guide) : guidedAreaList(regions, region, counts)}
 ${combos.length ? `<section class="sec"><div class="wrap">${sectionTitle(`${esc(region.name)}에서 모임별로 찾기`)}<div class="chips">${combos.map(c => { const t = themes.find(x => x.id === c.themeId); return `<a class="chip" href="${comboUrl(regions, region, t)}">${esc(shortRegion(region))} ${esc(themeKw(t))} 파티룸<b>${c.n}</b></a>`; }).join('')}</div></div></section>` : ''}
+<section class="sec"><div class="wrap">${sectionTitle(`${esc(region.name)} 단체 모임 식당·카페`)}${dining.length ? cardGrid(dining.map(x => diningCard(x)), '') : ''}<p class="muted">식당·카페·주점에서 모이고 싶다면 <a href="/dining#ask">한 번에 문의</a>를 남겨 보세요. ${esc(region.name)} 근처에서 자리가 되는 곳이 먼저 제안해요.</p></div></section>
 <section class="sec"><div class="wrap">${sectionTitle('용도별로 찾기')}${themeChips(themes, `/theme/`)}${sectionTitle('시설로 찾기')}<div class="chips">${FACILITIES.map(f => `<a class="chip" href="/with/${f.slug}">${esc(f.name)}</a>`).join('')}</div>${sectionTitle('인원으로 찾기')}<div class="chips">${CAPACITIES.map(n => `<a class="chip" href="/capacity/${n}">${n}인 파티룸</a>`).join('')}</div></div></section>
 ${siblings.length ? `<section class="sec"><div class="wrap">${sectionTitle('주변 지역')}<div class="chips">${siblings.slice(0, 10).map(c => `<a class="chip" href="${regionUrl(regions, regions.byId.get(c.id))}">${esc(c.name)}${countInRegion(regions, regions.byId.get(c.id), counts) ? `<b>${countInRegion(regions, regions.byId.get(c.id), counts)}</b>` : ''}</a>`).join('')}</div><p class="muted"><a href="/areas">전국 지역별 파티룸 안내 보기 →</a></p></div></section>` : ''}
 <section class="sec"><div class="wrap">${faqHtml(faqs)}</div></section>
@@ -188,11 +191,12 @@ async function sitemap(context, name) {
     urls.push(...(await loadCombos(p.db, regions)).map(c => ({ loc: site + comboUrl(regions, c.region, p.themes.find(t => t.id === c.themeId)), freq: 'daily', pri: '0.7' })));
     urls.unshift({ loc: site + '/', freq: 'hourly', pri: '1.0' });
   } else if (name === 'sitemap-spaces.xml') {
-    const rows = await all(p.db, `SELECT slug, name, photos_json, updated_at FROM spaces s WHERE ${LIVE_SQL} AND s.host_id != 9001`, LIVE_PARAMS());
+    const rows = await all(p.db, `SELECT slug, name, photos_json, updated_at FROM spaces s WHERE ${LIVE_ANY_SQL} AND s.host_id != 9001`, LIVE_PARAMS());
     urls = rows.map(r => ({ loc: `${site}/space/${r.slug}`, lastmod: (r.updated_at || '').slice(0, 10), freq: 'daily', pri: '0.8', imgs: parseJSON(r.photos_json, []).map(x => String(x).replace('#keep', '')).filter(x => x && !x.endsWith('.svg')).slice(0, 10).map(x => x.startsWith('http') ? x : site + x) }));
   } else if (name === 'sitemap-themes.xml') {
     urls = p.themes.map(t => ({ loc: `${site}/theme/${t.slug}`, freq: 'daily', pri: '0.6' }));
-    urls.push(...FACILITIES.map(f => ({ loc: `${site}/with/${f.slug}`, freq: 'daily', pri: '0.7', am: f.am })));
+    urls.push(...FACILITIES.map(f => ({ loc: `${site}/with/${f.slug}`, freq: 'daily', pri: '0.7', am: f.am })).filter(u => u.am || !u.loc.endsWith('/large')));
+    if ((await liveSpaces(p.db, { minCap: 20, limit: 5 })).length >= 3) urls.push({ loc: `${site}/with/large`, freq: 'daily', pri: '0.8' });
     const amN = await all(p.db, `SELECT amenities_json FROM spaces s WHERE ${LIVE_SQL}`, LIVE_PARAMS());
     urls = urls.filter(u => !u.am || amN.filter(r => parseJSON(r.amenities_json, []).includes(u.am)).length >= 3);
   } else if (name === 'sitemap-deals.xml') {
@@ -212,9 +216,11 @@ async function sitemap(context, name) {
     urls = [['/games', 'weekly', '0.8'], ['/play', 'weekly', '0.8'], ['/room', 'monthly', '0.7'], ['/live', 'monthly', '0.7'], ['/prep', 'weekly', '0.7'], ['/planner', 'monthly', '0.7'], ['/invite', 'monthly', '0.7'], ['/together', 'daily', '0.7']].map(([u, freq, pri]) => ({ loc: site + u, freq, pri }));
     urls.push(...GAMES.map(g => ({ loc: `${site}/games/${g.slug}`, freq: 'monthly', pri: '0.7' })), ...TOOLS.map(t => ({ loc: `${site}/play/${t.slug}`, freq: 'monthly', pri: '0.6' })));
   } else if (name === 'sitemap-pages.xml') {
-    urls = [['/spaces', 'daily', '0.9'], ['/price', 'daily', '0.8'], ['/areas', 'weekly', '0.8'], ['/qna', 'weekly', '0.7'], ['/glossary', 'monthly', '0.6'], ['/en', 'monthly', '0.6'], ['/ranking', 'daily', '0.5'], ['/faq', 'monthly', '0.6'], ['/about', 'monthly', '0.5'], ['/host', 'monthly', '0.7'], ['/host/apply', 'monthly', '0.7'], ['/host/guide', 'weekly', '0.7'], ['/partners', 'monthly', '0.5'], ['/for-ai', 'weekly', '0.6'], ['/help', 'monthly', '0.3'], ['/contact', 'monthly', '0.3']].map(([u, freq, pri]) => ({ loc: site + u, freq, pri }));
+    urls = [['/spaces', 'daily', '0.9'], ['/price', 'daily', '0.8'], ['/dining', 'daily', '0.8'], ['/host/dining', 'monthly', '0.6'], ['/areas', 'weekly', '0.8'], ['/qna', 'weekly', '0.7'], ['/glossary', 'monthly', '0.6'], ['/en', 'monthly', '0.6'], ['/ranking', 'daily', '0.5'], ['/faq', 'monthly', '0.6'], ['/about', 'monthly', '0.5'], ['/host', 'monthly', '0.7'], ['/host/apply', 'monthly', '0.7'], ['/host/guide', 'weekly', '0.7'], ['/partners', 'monthly', '0.5'], ['/for-ai', 'weekly', '0.6'], ['/help', 'monthly', '0.3'], ['/contact', 'monthly', '0.3']].map(([u, freq, pri]) => ({ loc: site + u, freq, pri }));
     // 공간이 기준보다 적은 인원별 페이지는 noindex 이므로 사이트맵에서 뺀다
     const capOk = await Promise.all(CAPACITIES.map(async n => (await liveSpaces(p.db, { people: n, sort: 'popular', limit: 120 })).length >= p.settings.index_min_spaces));
+    const vt = await all(p.db, `SELECT DISTINCT s.venue_type AS v FROM spaces s WHERE ${DINING_SQL}`, LIVE_PARAMS());
+    urls.push(...vt.map(x => ({ loc: `${site}/dining/${x.v}`, freq: 'daily', pri: '0.7' })));
     urls.push(...CAPACITIES.filter((n, i) => capOk[i]).map(n => ({ loc: `${site}/capacity/${n}`, freq: 'daily', pri: '0.7' })));
   } else return new Response('not found', { status: 404 });
   return xml(`${xmlHead}<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${urls.some(u => u.imgs && u.imgs.length) ? ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"' : ''}>${urls.map(u => `<url><loc>${u.loc}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}<changefreq>${u.freq}</changefreq><priority>${u.pri}</priority>${(u.imgs || []).map(i => `<image:image><image:loc>${esc(i)}</image:loc></image:image>`).join('')}</url>`).join('')}</urlset>`);

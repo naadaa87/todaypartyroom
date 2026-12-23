@@ -82,6 +82,7 @@
     const sumV = sp.reduce((a, s) => a + (s.vacant_n || 0), 0), sumD = sp.reduce((a, s) => a + (s.deal_n || 0), 0), sumC = sp.reduce((a, s) => a + (s.claim_n || 0), 0);
     const todo = [];
     const ib = S.inbox || {};
+    if (ib.grp) todo.push(`<a class="todo hot" href="#inbox/grp"><b>단체 문의 ${ib.grp}건</b><span>근처에서 자리를 찾고 있어요. 먼저 제안해 보세요</span></a>`);
     if (S.supUnread) todo.push(`<a class="todo hot" href="#support"><b>운영팀 답변 ${S.supUnread}건</b><span>남기신 문의에 답변이 도착했어요</span></a>`);
     if (ib.req) todo.push(`<a class="todo hot" href="#inbox/req"><b>예약 신청 ${ib.req}건</b><span>손님이 답을 기다리고 있어요. 가능 여부를 알려 주세요</span></a>`);
     if (ib.inq) todo.push(`<a class="todo hot" href="#inbox/inq"><b>문의 ${ib.inq}건</b><span>답변은 공간 화면에 공개되어 다음 손님도 참고해요</span></a>`);
@@ -146,6 +147,10 @@
 
 
   /* ---------- 간편 등록 (4단계) ---------- */
+  const DINING = ['restaurant', 'cafe', 'pub'];
+  const VT_NAME = { partyroom: '파티룸', lounge: '라운지·세미나 공간', restaurant: '식당', cafe: '카페', pub: '주점·바' };
+  const VT_HINT = '식당·카페·주점은 시간대 요금 대신 1인 단체 메뉴와 최소 인원을 적어요. 단체 모임 식당·카페 목록에 보여요.';
+  const DINING_AM = ['단체석', '룸(프라이빗)', '전체 대관', '좌식', '테라스', '루프탑', '빔프로젝터', '대형 모니터', '마이크·스피커', '노래방', '주차', '발레파킹', '콜키지', '케이크 반입', '생일 장식 가능', '유아 의자', '반려동물 동반', '바베큐', '엘리베이터', '와이파이', '세금계산서'];
   const QSTEPS = [['basic', '기본 정보'], ['photos', '사진'], ['price', '요금·예약'], ['finish', '소개·검수 요청']];
   const QPRESET = {
     two: [{ name: '낮타임', start_time: '12:00', end_time: '18:00' }, { name: '밤타임', start_time: '19:00', end_time: '08:00' }],
@@ -162,7 +167,7 @@
     const reached = { basic: true, photos: !!sp, price: !!sp, finish: !!sp, done: !!sp };
     if (!step || !reached[step]) step = 'basic';
     const idx = QSTEPS.findIndex(([k]) => k === step);
-    const done = k => sp && ({ basic: !!sp.region_id, photos: (sp.photos || []).length >= 3, price: (sp.slots || []).length && (sp.booking_tel || sp.booking_url || sp.booking_kakao), finish: sp.status === 'pending' }[k]);
+    const done = k => sp && ({ basic: !!sp.region_id, photos: (sp.photos || []).length >= 3, price: (sp.dining ? sp.group.min_people && sp.group.hours : (sp.slots || []).length) && (sp.booking_tel || sp.booking_url || sp.booking_kakao), finish: sp.status === 'pending' }[k]);
     const nav = step === 'done' ? '' : `<ol class="qk-steps">${QSTEPS.map(([k, l], i) => `<li class="${k === step ? 'cur' : ''} ${done(k) ? 'done' : ''}">${sp || i === 0 ? `<a href="#quick/${sp ? sp.id : 0}/${k}">` : '<span>'}<i>${done(k) && k !== step ? '✓' : i + 1}</i><b>${l}</b>${sp || i === 0 ? '</a>' : '</span>'}</li>`).join('')}</ol>`;
     const body = step === 'photos' ? qPhotos(sp) : step === 'price' ? qPrice(sp, q) : step === 'finish' ? qFinish(sp, q) : step === 'done' ? qDone(sp) : qBasic(sp, q);
     shell(`${adminBanner()}<div class="c-title"><h1>${step === 'done' ? '검수 요청 완료' : sp ? h(sp.name) : '공간 간편 등록'}</h1><span class="sub">${step === 'done' ? '' : `${idx + 1}/4 단계 · 저장하면 언제든 이어서 할 수 있어요`}</span>${sp ? `<div class="right"><a class="btn btn-o" href="#space/${sp.id}/info">상세 편집 화면</a></div>` : ''}</div>${nav}${body}`, '간편 등록');
@@ -173,15 +178,17 @@
   }
   const chips = (name, items, sel, max) => `<div class="toggle-chips" ${max ? `data-max="${max}"` : ''}>${items.map(([v, l]) => `<label><input type="checkbox" name="${name}" value="${h(v)}" ${sel.includes(v) ? 'checked' : ''}>${h(l)}</label>`).join('')}</div>`;
   function qBasic(sp, q) {
+    const vt = sp ? (sp.venue_type || 'partyroom') : (new URLSearchParams(location.hash.split('?')[1] || '').get('v') || 'partyroom'), dn = DINING.includes(vt);
     const s = sp || { name: '', address: '', address_detail: '', capacity_max: '', amenities: [], theme_ids: [] };
     return `<div class="panel qk"><form class="form" data-qk="basic">
-      <label><span class="lb">공간 이름 <span class="mini req">필수</span></span><input name="name" value="${h(s.name)}" required maxlength="60" placeholder="예: 홍대 루프탑 파티룸"></label>
+      <div class="fl"><span class="lb">어떤 공간인가요? <span class="mini req">필수</span></span><div class="toggle-chips radio">${(q.venues || []).map(([k, l]) => `<label><input type="radio" name="venue_type" value="${k}" ${k === vt ? 'checked' : ''}>${h(l)}</label>`).join('')}</div><p class="hint" data-vt-hint>${dn ? VT_HINT : ''}</p></div>
+      <label><span class="lb">공간 이름 <span class="mini req">필수</span></span><input name="name" value="${h(s.name)}" required maxlength="60" placeholder="${dn ? '예: 홍대 모둠식당' : '예: 홍대 루프탑 파티룸'}"></label>
       <label><span class="lb">주소 <span class="mini req">필수</span></span><div class="qk-addr"><input name="address" value="${h(s.address)}" required placeholder="주소 찾기를 눌러 주세요" autocomplete="street-address"><button type="button" class="btn btn-o" data-addr-search>주소 찾기</button></div></label>
       <input type="hidden" name="sido"><input type="hidden" name="sigungu"><input type="hidden" name="bname">
       <div class="qk-region" data-region>${sp && q.region ? `<p class="hint">지역: <b>${h((q.region.gu ? q.region.gu + ' ' : '') + q.region.name)}</b> <button type="button" class="linkbtn" data-region-change>바꾸기</button></p><input type="hidden" name="region_id" value="${sp.region_id}">` : '<p class="hint">주소를 넣으면 손님이 찾는 지역(상권)을 자동으로 골라 드려요.</p>'}</div>
       <label><span class="lb">상세 주소 <span class="mini">선택 · 예약 확정 후 손님에게만 안내해요</span></span><input name="address_detail" value="${h(s.address_detail || '')}" placeholder="예: 3층 301호"></label>
-      <label><span class="lb">최대 인원 <span class="mini req">필수</span></span><input name="capacity_max" type="number" min="1" max="1000" inputmode="numeric" value="${h(s.capacity_max || '')}" required placeholder="예: 12" class="w-s"></label>
-      <label><span class="lb">편의시설 <span class="mini">해당하는 것만 눌러 주세요</span></span>${chips('amenities', (q.amenities || []).map(a => [a, a]), s.amenities || [])}</label>
+      <label><span class="lb">최대 인원 <span class="mini req">필수</span> <span class="mini">식당·카페는 한 번에 받을 수 있는 단체 인원</span></span><input name="capacity_max" type="number" min="1" max="1000" inputmode="numeric" value="${h(s.capacity_max || '')}" required placeholder="예: 12" class="w-s"></label>
+      <label><span class="lb">편의시설 <span class="mini">해당하는 것만 눌러 주세요</span></span><span data-am>${chips('amenities', (dn ? q.dining_amenities : q.amenities || []).map(a => [a, a]), s.amenities || [])}</span></label>
       <label><span class="lb">잘 어울리는 모임 <span class="mini">최대 6개 · 손님이 테마로 찾을 때 보여요</span></span>${chips('theme_ids', (q.themes || []).map(t => [String(t.id), `${t.icon || ''} ${t.name}`]), (s.theme_ids || []).map(String), 6)}</label>
       <p class="msg"></p><div class="actions"><button class="btn btn-p btn-lg" type="submit">저장하고 다음 ›</button></div></form></div>
       <p class="qk-help">직접 입력하기 번거로우면 <a href="/host/apply" target="_blank">입점 신청</a>만 남겨도 운영팀이 초안을 만들어 드려요.</p>`;
@@ -201,6 +208,12 @@
   }
   function bindQBasic(sp) {
     const f = $('form[data-qk="basic"]');
+    f.addEventListener('change', e => {
+      if (e.target.name !== 'venue_type') return;
+      const dn = DINING.includes(e.target.value), sel = $$('[name=amenities]:checked', f).map(x => x.value);
+      $('[data-am]', f).innerHTML = chips('amenities', (dn ? S.q.dining_amenities : S.q.amenities || []).map(a => [a, a]), sel);
+      $('[data-vt-hint]', f).textContent = dn ? VT_HINT : '';
+    });
     $('[data-addr-search]', f).addEventListener('click', async () => {
       try { await loadPostcode(); } catch (e) { toast(e.message); return; }
       new window.daum.Postcode({ oncomplete: d => { f.address.value = d.roadAddress || d.jibunAddress || d.address; f.sido.value = d.sido; f.sigungu.value = d.sigungu; f.bname.value = d.bname; suggestRegion(f); f.address_detail.focus(); } }).open();
@@ -216,7 +229,7 @@
       if (!pick) { msg.textContent = '손님이 찾는 지역을 하나 골라 주세요. 가장 가까운 곳이면 돼요.'; $('[data-region]', f).scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
       btn.disabled = true; msg.textContent = '';
       try {
-        const r = await api('/api/host/quick', { method: 'POST', body: { step: 'basic', space_id: sp ? sp.id : 0, name: o.name, address: o.address, address_detail: o.address_detail, sido: o.sido, sigungu: o.sigungu, bname: o.bname, region_id: pick ? pick.value : '', region_new_name: o.region_new_name || '', capacity_max: o.capacity_max, amenities: arr(o.amenities), theme_ids: arr(o.theme_ids).map(Number) } });
+        const r = await api('/api/host/quick', { method: 'POST', body: { step: 'basic', space_id: sp ? sp.id : 0, venue_type: o.venue_type || 'partyroom', name: o.name, address: o.address, address_detail: o.address_detail, sido: o.sido, sigungu: o.sigungu, bname: o.bname, region_id: pick ? pick.value : '', region_new_name: o.region_new_name || '', capacity_max: o.capacity_max, amenities: arr(o.amenities), theme_ids: arr(o.theme_ids).map(Number) } });
         await loadMe(); location.hash = `quick/${r.space_id}/photos`;
       } catch (err) { msg.textContent = err.message; btn.disabled = false; }
     });
@@ -282,7 +295,39 @@
       <label>${hourly || x.kind === 'hourly' ? '주말 1시간' : '주말 요금(금·토·일)'}<input name="price_weekend" inputmode="numeric" value="${x.price_weekend || ''}" placeholder="예: 120000 또는 12만"></label>
       <button type="button" class="linkbtn" data-qslot-del aria-label="이 시간대 삭제">삭제</button></div>`;
   }
+  /* 식당·카페·주점: 단체 메뉴와 예약 조건 */
+  const courseRow = (c = {}) => `<div class="qk-slot qk-course" data-course><label>메뉴·코스 이름<input data-c="name" value="${h(c.name || '')}" maxlength="40" placeholder="예: 한상 A코스"></label><label>1인 가격<input data-c="price" inputmode="numeric" value="${c.price || ''}" placeholder="예: 30000 또는 3만"></label><label class="wide">구성<input data-c="desc" value="${h(c.desc || '')}" maxlength="160" placeholder="예: 수육, 전, 찌개, 음료 1잔"></label><button type="button" class="linkbtn" data-course-del>삭제</button></div>`;
+  function groupFields(g = {}) {
+    const inp = (n, l, ph, mini = '', at = '') => `<label><span class="lb">${l}${mini ? ` <span class="mini${mini === '필수' ? ' req' : ''}">${mini}</span>` : ''}</span><input data-g="${n}" value="${h(g[n] || '')}" placeholder="${ph}" ${at}></label>`;
+    const sel = (n, l, opts) => `<label><span class="lb">${l}</span><select data-g="${n}">${opts.map(([v, t]) => `<option value="${v}" ${g[n] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+    return `<h2>단체 메뉴 <span class="mini">한두 개만 있어도 돼요. 정해진 메뉴가 없으면 1인 예산이나 최소 주문만 적으세요</span></h2>
+      <div data-courses>${(g.courses && g.courses.length ? g.courses : [{}]).map(courseRow).join('')}</div><button type="button" class="btn btn-o" data-course-add>+ 메뉴 추가</button>
+      <div class="row">${inp('per_person', '1인 예산', '예: 2만5천', '선택', 'inputmode="numeric"')}${inp('min_spend', '최소 주문 금액', '예: 30만', '선택', 'inputmode="numeric"')}</div>
+      <h2>단체 예약 조건</h2>
+      <div class="row">${inp('min_people', '몇 명부터 받나요?', '예: 8', '필수', 'type="number" min="1" inputmode="numeric"')}${inp('seats', '전체 좌석 수', '예: 60', '선택', 'type="number" min="0" inputmode="numeric"')}</div>
+      <div class="row">${inp('hours', '영업시간', '예: 11:30~22:00 (휴게 15~17시)', '필수')}${inp('closed', '휴무일', '예: 매주 월요일', '선택')}</div>
+      <div class="row">${sel('private', '룸·대관', [['none', '대관 없음'], ['partial', '일부 구역·룸 대관'], ['full', '전체 대관 가능']])}${inp('rooms', '룸 안내', '예: 8인 룸 2개, 20인 룸 1개', '선택')}</div>
+      ${inp('private_text', '대관 조건', '예: 30명 이상이면 전체 대관, 최소 주문 100만원', '선택')}
+      <div class="row">${sel('drink', '주류', [['', '선택'], ['sell', '주류 판매'], ['corkage', '주류 판매·콜키지 가능'], ['none', '주류 없음']])}${inp('corkage', '콜키지 안내', '예: 와인 1병 2만원', '선택')}</div>
+      <div class="row">${inp('cuisine', '음식 종류', '예: 한식, 이탈리안, 디저트', '선택')}${inp('menu', '대표 메뉴', '예: 수육, 보쌈, 막국수', '선택')}</div>
+      <div class="row">${inp('lead', '예약 기한', '예: 이용 3일 전', '선택')}${inp('deposit', '예약금', '예: 1인 1만원, 2일 전까지 환불', '선택')}</div>`;
+  }
+  const readGroup = root => { const g = Object.fromEntries($$('[data-g]', root).map(i => [i.dataset.g, i.value])); g.courses = $$('[data-course]', root).map(r => Object.fromEntries($$('[data-c]', r).map(i => [i.dataset.c, i.value]))); return g; };
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-course-add]')) { const b = $('[data-courses]'); if ($$('[data-course]', b).length < 10) b.insertAdjacentHTML('beforeend', courseRow()); }
+    const d = e.target.closest('[data-course-del]'); if (d) d.closest('[data-course]').remove();
+  });
+  function tabGroup(s) {
+    return `<div class="panel"><form class="form" data-form="group">${groupFields(s.group)}<p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">저장</button><a class="btn btn-o" href="#space/${s.id}/channel">다음: 예약채널 ›</a></div></form></div><div class="tip">룸이나 전체를 시간대별 요금으로 빌려주신다면 <a href="#space/${s.id}/slots">요금</a>에 등록하세요. 그러면 오늘 특가와 내일 특가도 걸 수 있어요.</div>`;
+  }
+  const channelFields = (sp, q) => `<h2>예약 받는 곳 <span class="mini">하나만 있어도 돼요</span></h2>
+      <label class="inline qk-phone"><input type="checkbox" name="use_phone" value="1" ${!sp.booking_tel || sp.booking_tel === q.host_phone ? 'checked' : ''}> <span>내 휴대폰 <b>${h(fmtPhone(q.host_phone))}</b>으로 전화·문자 예약 받기</span></label>
+      <div class="row"><label><span class="lb">예약 링크 <span class="mini">선택 · 네이버 예약, 캐치테이블 등</span></span><input name="booking_url" type="url" value="${h(sp.booking_url || '')}" placeholder="https://"></label><label><span class="lb">카카오톡 채널 <span class="mini">선택</span></span><input name="booking_kakao" type="url" value="${h(sp.booking_kakao || '')}" placeholder="https://pf.kakao.com/…"></label></div>`;
   function qPrice(sp, q) {
+    if (sp.dining) return `<div class="panel qk"><form class="form" data-qk="price">${groupFields(sp.group)}
+      <details class="qk-more" ${sp.slots && sp.slots.length ? 'open' : ''}><summary>전체·룸 대관 요금 넣기 <span class="mini">선택 · 넣으면 오늘·내일 특가를 걸 수 있어요</span></summary><div data-qslots>${(sp.slots && sp.slots.length ? sp.slots : [{ name: '저녁 전체 대관', start_time: '18:00', end_time: '22:00' }]).map(x => qSlotRow(x)).join('')}</div><button type="button" class="btn btn-o" data-qslot-add>+ 시간대 추가</button><p class="hint">요금을 비워 두면 저장하지 않아요.</p></details>
+      ${channelFields(sp, q)}<p class="hint">단체 예약 신청은 따로 설정하지 않아도 함께 받아요. 들어오면 응대함에 보여요.</p>
+      <p class="msg"></p><div class="actions"><a class="btn btn-o" href="#quick/${sp.id}/photos">‹ 이전</a><button class="btn btn-p btn-lg" type="submit">저장하고 다음 ›</button></div></form></div>`;
     const slots = sp.slots && sp.slots.length ? sp.slots : QPRESET.two;
     const cur = sp.slots && sp.slots.length ? '' : 'two';
     return `<div class="panel qk"><form class="form" data-qk="price">
@@ -310,7 +355,7 @@
       const o = fd2obj(f); const msg = $('.msg', f), btn = $('button[type=submit]', f);
       const slots = $$('[data-qslot]', box).map(r => Object.fromEntries($$('input', r).map(i => [i.name, i.value])));
       btn.disabled = true; msg.textContent = '';
-      try { await api('/api/host/quick', { method: 'POST', body: { step: 'price', space_id: sp.id, slots, base_people: o.base_people, extra_fee: o.extra_fee, use_phone: !!o.use_phone, booking_url: o.booking_url, booking_kakao: o.booking_kakao } }); location.hash = `quick/${sp.id}/finish`; }
+      try { await api('/api/host/quick', { method: 'POST', body: { step: 'price', space_id: sp.id, slots, ...(sp.dining ? { group: readGroup(f) } : {}), base_people: o.base_people, extra_fee: o.extra_fee, use_phone: !!o.use_phone, booking_url: o.booking_url, booking_kakao: o.booking_kakao } }); location.hash = `quick/${sp.id}/finish`; }
       catch (err) { msg.textContent = err.message; btn.disabled = false; }
     });
   }
@@ -330,7 +375,7 @@
       <div data-issues>${(q.issues || []).filter(x => !/한 줄 소개|공간 소개/.test(x)).length ? `<div class="tip warn"><b>아직 채울 것</b><ul>${q.issues.filter(x => !/한 줄 소개|공간 소개/.test(x)).map(x => `<li>${h(x)}</li>`).join('')}</ul></div>` : ''}</div>
       <p class="msg"></p><div class="actions"><a class="btn btn-o" href="#quick/${sp.id}/price">‹ 이전</a><button type="button" class="btn btn-o" data-save>임시 저장</button><button class="btn btn-p btn-lg" type="submit">검수 요청하기</button></div>
       <p class="hint">검수는 보통 하루 안에 끝나요. 실제 운영 중인 공간인지, 사진·요금이 맞는지만 확인합니다.</p></form></div>
-      <aside class="panel qk-prev"><h2>손님에게 이렇게 보여요</h2><div class="qk-card"><div class="img" style="background-image:url('${h(((sp.photos || [])[0] || '/assets/placeholder.svg').replace('#keep', ''))}')"></div><b>${h(sp.name)}</b><span>${h(q.region ? q.region.name : '')} · 최대 ${sp.capacity_max}명</span><em>${isFinite(minP) ? won(minP) + '~' : '요금 미입력'}</em></div></aside></div>`;
+      <aside class="panel qk-prev"><h2>손님에게 이렇게 보여요</h2><div class="qk-card"><div class="img" style="background-image:url('${h(((sp.photos || [])[0] || '/assets/placeholder.svg').replace('#keep', ''))}')"></div><b>${h(sp.name)}</b><span>${h(q.region ? q.region.name : '')} · 최대 ${sp.capacity_max}명</span><em>${sp.dining ? (() => { const v = [...sp.group.courses.map(c => c.price), sp.group.per_person].filter(Boolean); return v.length ? `1인 ${won(Math.min(...v))}~` : sp.group.min_spend ? `최소 주문 ${won(sp.group.min_spend)}` : '단체 메뉴 미입력'; })() : isFinite(minP) ? won(minP) + '~' : '요금 미입력'}</em></div></aside></div>`;
   }
   function bindQFinish(sp) {
     const f = $('form[data-qk="finish"]');
@@ -363,28 +408,29 @@
   const GROUPS = [
     { k: 'today', label: '오늘', tabs: [['today', '오늘']] },
     { k: 'sell', label: '공실·할인', tabs: [['auto', '자동 운영'], ['pattern', '반복 공실'], ['autorule', '자동 할인'], ['schedules', '반복 딜'], ['calendar', '공실 캘린더'], ['deals', '직접 딜']] },
-    { k: 'info', label: '공간 정보', tabs: [['info', '기본정보'], ['photos', '사진'], ['slots', '요금'], ['channel', '예약채널'], ['review', '검수·공개']] },
+    { k: 'info', label: '공간 정보', tabs: [['info', '기본정보'], ['photos', '사진'], ['group', '단체 메뉴'], ['slots', '요금'], ['channel', '예약채널'], ['review', '검수·공개']] },
     { k: 'result', label: '성과', tabs: [['claims', '딜 코드'], ['stats', '통계']] },
   ];
   const groupOf = tab => GROUPS.find(g => g.tabs.some(([k]) => k === tab)) || GROUPS[2];
-  const STEPS = [['info', '기본정보'], ['photos', '사진'], ['slots', '요금'], ['channel', '예약채널'], ['review', '검수 요청']];
+  const stepsOf = s => [['info', '기본정보'], ['photos', '사진'], s.dining ? ['group', '단체 메뉴'] : ['slots', '요금'], ['channel', '예약채널'], ['review', '검수 요청']];
   function stepState(s) {
     const is = S.issues || [];
     const has = re => is.some(x => re.test(x));
     return {
-      info: !has(/이름|지역|주소|한 줄|공간 소개/), photos: !has(/사진/), slots: !has(/슬롯|요금/), channel: !has(/예약 채널/),
+      info: !has(/이름|지역|주소|한 줄|공간 소개/), photos: !has(/사진/), slots: !has(/슬롯|요금/), group: !has(/단체|영업시간/), channel: !has(/예약 채널/),
       review: ['pending', 'approved', 'hidden'].includes(s.status),
     };
   }
   function firstTab(s) {
     if (['approved', 'hidden'].includes(s.status)) return 'today';
     const st = stepState(s);
-    const t = STEPS.find(([k]) => !st[k]);
+    const t = stepsOf(s).find(([k]) => !st[k]);
     return t ? t[0] : 'review';
   }
   function stepper(s, tab) {
     if (['approved', 'hidden'].includes(s.status)) return '';
     const st = stepState(s);
+    const STEPS = stepsOf(s);
     const n = STEPS.filter(([k]) => st[k]).length;
     return `<div class="stepper"><div class="sp-head"><b>${s.status === 'pending' ? '검수 중이에요. 보통 하루 안에 결과를 알려드려요.' : `공개까지 ${STEPS.length - n}단계 남았어요`}</b>${s.status === 'draft' ? ` <a class="linkbtn" href="#quick/${s.id}/basic">간편 등록으로 이어서 하기 ›</a>` : ''}<span class="mini">${n}/${STEPS.length}</span></div><ol>${STEPS.map(([k, l], i) => `<li class="${st[k] ? 'done' : ''} ${k === tab ? 'cur' : ''}"><a href="#space/${s.id}/${k}"><i>${st[k] ? '✓' : i + 1}</i>${l}</a></li>`).join('')}</ol></div>`;
   }
@@ -406,9 +452,9 @@
     const others = (S.spaces || []).filter(x => x.id !== s.id);
     const head = `${adminBanner()}<div class="c-title"><a href="#home" class="btn btn-o back">‹ 목록</a><h1>${h(s.name)}</h1>${pill(STATUS, s.status)}<div class="right">${others.length ? `<select class="sp-switch" data-sp-switch aria-label="다른 공간으로 이동"><option value="">다른 공간 ▾</option>${others.map(x => `<option value="${x.id}">${h(x.name)}</option>`).join('')}</select>` : ''}<a class="btn btn-o" href="/space/${h(s.slug)}" target="_blank">${s.status === 'approved' ? '공개 페이지' : '미리보기'}</a></div></div>
     <nav class="c-groups">${GROUPS.map(x => `<a href="#space/${s.id}/${x.k === g.k ? tab : (S.lastTab?.[x.k] || x.tabs[0][0])}" class="${x.k === g.k ? 'on' : ''}">${x.label}${badge(x.k)}</a>`).join('')}</nav>
-    ${g.tabs.length > 1 ? `<nav class="c-tabs">${g.tabs.map(([k, l]) => `<a href="#space/${s.id}/${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</nav>` : ''}`;
+    ${g.tabs.length > 1 ? `<nav class="c-tabs">${g.tabs.filter(([k]) => k !== 'group' || s.dining).map(([k, l]) => `<a href="#space/${s.id}/${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</nav>` : ''}`;
     S.lastTab = { ...(S.lastTab || {}), [g.k]: tab };
-    const body = await ({ today: tabToday, info: tabInfo, photos: tabPhotos, slots: tabSlots, channel: tabChannel, review: tabReview, auto: tabAuto, pattern: tabPattern, schedules: tabSchedules, calendar: tabCalendar, autorule: tabAutorule, deals: tabDeals, claims: tabClaims, stats: tabStats, subscription: tabSubscription }[tab] || tabInfo)(s);
+    const body = await ({ today: tabToday, info: tabInfo, photos: tabPhotos, group: tabGroup, slots: tabSlots, channel: tabChannel, review: tabReview, auto: tabAuto, pattern: tabPattern, schedules: tabSchedules, calendar: tabCalendar, autorule: tabAutorule, deals: tabDeals, claims: tabClaims, stats: tabStats, subscription: tabSubscription }[tab] || tabInfo)(s);
     shell(head + (g.k === 'info' || tab === 'today' ? stepper(s, tab) : '') + body, s.name);
     if (tab === 'calendar') bindCalendar(s);
     if (tab === 'deals') bindDeals(s);
@@ -420,6 +466,7 @@
   async function tabToday(s) {
     await ensureSpaces();
     if (!['approved', 'hidden'].includes(s.status)) return `<div class="panel"><h2>공개되면 이 화면에서 매일 관리해요</h2><p>오늘·내일 칸마다 비어 있음/예약됨을 한 번에 바꾸고, 손님에게 지금 어떤 가격이 보이는지 바로 확인하는 화면이에요. 위 단계를 마치고 검수를 요청해 주세요.</p></div>`;
+    if (s.dining && !s.slots.length) return `<div class="panel"><h2>단체 손님 받기</h2><p>단체 예약 신청과 근처에서 올라온 단체 문의는 응대함에 모여요. 답이 빠를수록 예약으로 이어지기 쉬워요.</p><div class="quick"><a href="#inbox/req"><b>예약 신청</b><span>우리 매장으로 들어온 신청</span></a><a href="#inbox/grp"><b>단체 문의</b><span>근처 문의에 먼저 제안하기</span></a><a href="#space/${s.id}/group"><b>단체 메뉴</b><span>1인 가격과 예약 조건 고치기</span></a><a href="#space/${s.id}/slots"><b>대관 요금</b><span>넣으면 오늘·내일 특가를 걸 수 있어요</span></a></div></div>`;
     const r = await api(`/api/host/spaces/${s.id}/automation`);
     S.todayAuto = r;
     const a = r.automation, pv = r.preview, me = (S.spaces || []).find(x => x.id === s.id) || {};
@@ -452,8 +499,9 @@
     return `<div class="row3"><label>시/도<select name="r_si">${tree.map(a => `<option value="${a.id}" ${si && si.id === a.id ? 'selected' : ''}>${a.name}</option>`).join('')}</select></label><label>구/시<select name="r_gu">${(si || tree[0]).children.map(b => `<option value="${b.id}" ${gu && gu.id === b.id ? 'selected' : ''}>${b.name}</option>`).join('')}</select></label><label>상권<select name="region_id">${(gu || (si || tree[0]).children[0]).children.map(c => `<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${c.name}</option>`).join('')}</select></label></div><p class="hint">상권이 없으면 가까운 곳을 고르고 고객센터로 추가를 요청하세요.</p>`;
   }
   function tabInfo(s) {
-    const am = CFG.amenities || [];
+    const am = s.dining ? [...new Set([...DINING_AM, ...s.amenities])] : [...new Set([...(CFG.amenities || []), ...s.amenities])];
     return `<div class="panel"><form class="form" data-form="info">
+      <label class="w-m2">업종<select name="venue_type">${Object.entries(VT_NAME).map(([k, l]) => `<option value="${k}" ${k === (s.venue_type || 'partyroom') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="row"><label>공간 이름<input name="name" value="${h(s.name)}" required maxlength="60"></label><label>한 줄 소개<input name="intro" value="${h(s.intro)}" maxlength="120" placeholder="10명까지 편한 루프탑, 노래방·빔 완비"></label></div>
       ${regionSelects(s.region_id)}
       <label><span class="lb">영문 주소(slug) <span class="mini">공개 URL /space/… 에 쓰입니다. 영문 소문자·숫자·하이픈. 공개 후에는 바꿀 수 없어요</span></span><input name="slug" value="${h(s.slug || '')}" ${s.status === 'approved' ? 'readonly' : ''} placeholder="hongdae-rooftop"></label>
@@ -472,7 +520,7 @@
     return `<div class="panel"><h2>사진 <span class="mini">${s.photos.length}장 · 최소 3장, 권장 10장 · 가로 사진 · 첫 장이 대표</span></h2>
       ${ext ? `<div class="tip">다른 사이트 링크로 걸린 사진이 ${ext}장 있어요. 원래 사이트에서 사진을 지우면 여기서도 안 보이니, 내 저장소로 옮겨 두는 걸 권해요. <button type="button" class="btn btn-o mini-btn" data-act="photo-import">내 저장소로 옮기기</button></div>` : ''}
       <div class="photo-grid" data-photos>${s.photos.map((p, i) => `<div class="photo">${i === 0 ? '<span class="first">대표</span>' : ''}<img src="${h(p.replace('#keep', ''))}" alt="" loading="lazy" onerror="this.closest('.photo').classList.add('broken')"><div class="ops"><button type="button" data-ph="up" data-i="${i}">◀</button><button type="button" data-ph="down" data-i="${i}">▶</button><button type="button" data-ph="del" data-i="${i}">삭제</button></div></div>`).join('')}</div>
-      <h3>사진 올리기</h3><form class="form" data-form="upload"><div class="row"><label>파일 선택 (여러 장 가능 · 큰 사진은 자동으로 줄여요)<input type="file" name="files" accept="image/*" multiple style="height:auto;padding:8px"></label><label>또는 이미지 URL 붙여넣기<input name="url" placeholder="https://..."></label></div><p class="hint">파일 업로드는 Cloudflare R2 저장소(IMAGES 바인딩)가 연결된 경우 동작합니다. 연결 전에는 URL 방식을 쓰세요.</p><p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">추가</button>${['approved', 'hidden'].includes(s.status) ? '' : `<a class="btn btn-o" href="#space/${s.id}/slots">다음: 요금 ›</a>`}</div></form></div>`;
+      <h3>사진 올리기</h3><form class="form" data-form="upload"><div class="row"><label>파일 선택 (여러 장 가능 · 큰 사진은 자동으로 줄여요)<input type="file" name="files" accept="image/*" multiple style="height:auto;padding:8px"></label><label>또는 이미지 URL 붙여넣기<input name="url" placeholder="https://..."></label></div><p class="hint">파일 업로드는 Cloudflare R2 저장소(IMAGES 바인딩)가 연결된 경우 동작합니다. 연결 전에는 URL 방식을 쓰세요.</p><p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">추가</button>${['approved', 'hidden'].includes(s.status) ? '' : `<a class="btn btn-o" href="#space/${s.id}/${s.dining ? 'group' : 'slots'}">다음: ${s.dining ? '단체 메뉴' : '요금'} ›</a>`}</div></form></div>`;
   }
   function slotRow(sl = {}, i = 0) {
     return `<tr data-slot-row><td><input type="hidden" name="id" value="${sl.id || ''}"><input name="name" value="${h(sl.name || '')}" placeholder="낮타임" class="w-m"></td><td><select name="kind"><option value="package" ${sl.kind !== 'hourly' ? 'selected' : ''}>패키지</option><option value="hourly" ${sl.kind === 'hourly' ? 'selected' : ''}>시간제</option></select></td><td><input name="start_time" type="time" value="${h(sl.start_time || '12:00')}" class="w-s"></td><td><input name="end_time" type="time" value="${h(sl.end_time || '17:00')}" class="w-s"></td><td><input name="price_weekday" type="number" step="1000" min="0" value="${sl.price_weekday || ''}" class="w-m" placeholder="80000"></td><td class="dp"><input name="price_fri" type="number" step="1000" min="0" value="${sl.price_fri || ''}" class="w-m" placeholder="같음"></td><td><input name="price_weekend" type="number" step="1000" min="0" value="${sl.price_weekend || ''}" class="w-m" placeholder="100000"></td><td class="dp"><input name="price_sun" type="number" step="1000" min="0" value="${sl.price_sun || ''}" class="w-m" placeholder="같음"></td><td><input name="base_people" type="number" min="1" value="${sl.base_people || 4}" class="w-s"></td><td><input name="extra_fee" type="number" step="1000" min="0" value="${sl.extra_fee || 0}" class="w-m"></td><td><button type="button" class="btn btn-o" style="height:32px;padding:0 8px" data-slot="del">삭제</button></td></tr>`;
@@ -825,13 +873,18 @@
   const ago = dt => { if (!dt) return ''; const m = Math.floor((Date.now() - new Date(String(dt).replace(' ', 'T') + 'Z').getTime()) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : m < 10080 ? `${Math.floor(m / 1440)}일 전` : String(dt).slice(0, 10); };
   const telFmt = p => String(p || '').replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3');
   async function renderInbox(tab) {
-    let r; try { r = await api('/api/host/inbox'); } catch (e) { toast(e.message); location.hash = 'home'; return; }
+    let r; try { r = await api('/api/host/inbox'); if (tab === 'grp') r.groups = (await api('/api/host/group')).requests; } catch (e) { toast(e.message); location.hash = 'home'; return; }
     S.inbox = r.counts; S.inboxData = r;
     const c = r.counts;
-    const tabs = [['req', '예약 신청', c.req], ['inq', '문의', c.inq], ['rev', '리뷰', c.rev]];
+    const tabs = [['req', '예약 신청', c.req], ['grp', '단체 문의', c.grp], ['inq', '문의', c.inq], ['rev', '리뷰', c.rev]];
     const empty = t => `<div class="panel"><p class="muted">${t}</p></div>`;
     let body = '';
-    if (tab === 'inq') {
+    if (tab === 'grp') {
+      body = '<div class="tip">근처에서 여러 곳에 한 번에 물어본 손님이에요. 가격과 자리를 적어 먼저 제안해 보세요. 손님이 우리 공간을 고르면 이름과 연락처가 예약 신청으로 들어와요.</div>' + (r.groups.length ? r.groups.map(q => `<div class="panel ib ${q.offers.length ? '' : 'open'}"><div class="ib-h"><b>${h(q.region)} · ${q.people}명</b>${q.offers.length ? '<span class="pill ok">제안 보냄</span>' : '<span class="pill warn">새 문의</span>'}<span class="mini">${ago(q.created_at)}</span></div>
+        <div class="ib-req"><div><span>희망 일시</span><b>${h(q.date)} (${DOW[dow(q.date)]}) ${h(q.time || '시간 협의')}</b></div><div><span>모임</span><b>${h(q.purpose || '-')}</b></div><div><span>1인 예산</span><b>${q.budget ? won(q.budget) : '협의'}</b></div><div><span>찾는 곳</span><b>${h(q.types.join(', '))}</b></div></div>
+        ${q.needs.length ? `<p class="ib-b">필요한 것: ${h(q.needs.join(', '))}</p>` : ''}${q.message ? `<p class="ib-b">${h(q.message)}</p>` : ''}
+        <form class="form ib-f" data-form="grp-offer" data-id="${q.id}"><div class="row"><label>제안할 공간<select name="space_id">${q.spaces.map(x => `<option value="${x.id}" ${q.offers[0] && q.offers[0].space_id === x.id ? 'selected' : ''}>${h(x.name)}</option>`).join('')}</select></label><label>가격<input name="price" maxlength="60" value="${h(q.offers[0] ? q.offers[0].price : '')}" placeholder="예: 1인 3만원 / 총 45만원"></label></div><label>제안 내용<textarea name="message" rows="3" maxlength="600" required placeholder="예: 그날 저녁 20인 룸이 비어 있어요. 한상 코스에 음료가 포함되고 케이크 반입도 가능해요.">${h(q.offers[0] ? q.offers[0].message : '')}</textarea></label><p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">${q.offers.length ? '제안 고치기' : '제안 보내기'}</button></div></form></div>`).join('') : empty('지금 우리 지역에 맞는 단체 문의가 없어요. 새 문의가 올라오면 여기와 홈의 할 일에 표시돼요.'));
+    } else if (tab === 'inq') {
       body = r.inquiries.length ? r.inquiries.map(q => `<div class="panel ib ${q.answer ? '' : 'open'}"><div class="ib-h"><b>${h(q.space_name)}</b>${q.secret ? '<span class="pill">비공개 문의</span>' : ''}${q.answer ? '<span class="pill ok">답변 완료</span>' : '<span class="pill warn">답변 대기</span>'}<span class="mini">${h(q.nickname)} · ${ago(q.created_at)}</span></div><p class="ib-b">${h(q.body)}</p>
         <form class="form ib-f" data-form="ib-reply" data-kind="inquiry" data-id="${q.id}"><label>${q.answer ? '답변 고치기' : '답변'}<textarea name="reply" rows="3" maxlength="800" required placeholder="요금, 가능 시간, 반입 가능 여부처럼 손님이 바로 판단할 수 있게 적어 주세요.">${h(q.answer || '')}</textarea></label><p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">${q.answer ? '답변 수정' : '답변 등록'}</button><a class="btn btn-o" href="/space/${h(q.slug)}#qna" target="_blank">공간 화면에서 보기</a></div></form></div>`).join('') : empty('아직 문의가 없어요. 문의와 답변은 공간 화면에 쌓여서 다음 손님의 질문을 줄여 줘요.');
     } else if (tab === 'rev') {
@@ -841,13 +894,14 @@
       tab = 'req';
       body = r.requests.length ? r.requests.map(q => `<div class="panel ib ${q.status === 'new' ? 'open' : ''}"><div class="ib-h"><b>${h(q.space_name)}</b>${pill(REQ_ST, q.status)}<span class="mini">${ago(q.created_at)} 접수</span></div>
         <div class="ib-req"><div><span>희망 일시</span><b>${h(q.date)} (${DOW[dow(q.date)]}) · ${h(q.slot_name || '시간 협의')}</b></div><div><span>인원</span><b>${q.people}명</b></div><div><span>예약자</span><b>${h(q.name)}</b></div><div><span>연락처</span><b><a href="tel:${h(q.phone)}">${h(telFmt(q.phone))}</a></b></div></div>
-        ${q.message ? `<p class="ib-b">${h(q.message)}</p>` : ''}
+        ${(() => { let d = {}; try { d = JSON.parse(q.detail_json || '{}'); } catch { } const v = [d.purpose, d.budget ? `예산 ${won(d.budget)}` : '', d.menu, (d.needs || []).join(', ')].filter(Boolean); return v.length ? `<p class="ib-b"><b>${h(v.join(' · '))}</b></p>` : ''; })()}
+        ${q.message ? `<p class="ib-b">${h(q.message).replace(/\n/g, '<br>')}</p>` : ''}
         <form class="form ib-f" data-form="ib-req" data-id="${q.id}"><label>손님에게 남길 말 ${q.member ? '<span class="mini">회원에게는 알림과 마이 화면으로 전달돼요</span>' : '<span class="mini">비회원 신청이에요. 전화나 문자로 직접 연락해 주세요</span>'}<textarea name="reply" rows="2" maxlength="800" placeholder="예: 가능합니다. 예약금 5만원 입금 후 확정되며, 계좌는 문자로 보내 드릴게요.">${h(q.host_reply || '')}</textarea></label><p class="msg"></p>
         <div class="actions">${q.status === 'new' ? '<button class="btn btn-p" type="submit" data-do="accept">예약 가능</button><button class="btn btn-o" type="submit" data-do="decline">예약 어려움</button>' : q.status === 'accepted' ? '<button class="btn btn-p" type="submit" data-do="done">이용 완료 처리</button><button class="btn btn-o" type="submit" data-do="accept">안내 수정</button><button class="btn btn-o" type="submit" data-do="decline">어려움으로 변경</button>' : q.status === 'declined' ? '<button class="btn btn-o" type="submit" data-do="accept">가능으로 변경</button>' : '<button class="btn btn-o" type="submit" data-do="reopen">다시 열기</button>'}<a class="btn btn-o" href="sms:${h(q.phone)}">문자 보내기</a></div></form></div>`).join('') : empty('아직 예약 신청이 없어요. 공간 화면의 “예약 신청”으로 들어온 요청이 여기에 모여요. 반복 공실과 자동 할인을 켜 두면 노출이 늘어요.');
     }
     shell(`${adminBanner()}<div class="c-title"><a href="#home" class="btn btn-o back">‹ 목록</a><h1>응대함</h1><span class="sub">답할 일 ${c.total}건</span></div>
       <nav class="c-tabs">${tabs.map(([k, l, n]) => `<a href="#inbox/${k}" class="${k === tab ? 'on' : ''}">${l}${n ? `<em>${n}</em>` : ''}</a>`).join('')}</nav>
-      <p class="hint">예약 신청은 손님이 날짜·인원을 보내 온 요청이에요. 가능 여부를 누르면 손님에게 알림이 가고, 결제는 평소 쓰는 방법으로 직접 안내하면 됩니다.</p>${body}`, '응대함');
+      ${tab === 'grp' ? '' : `<p class="hint">예약 신청은 손님이 날짜·인원을 보내 온 요청이에요. 가능 여부를 누르면 손님에게 알림이 가고, 결제는 평소 쓰는 방법으로 직접 안내하면 됩니다.</p>`}${body}`, '응대함');
   }
 
   /* ---------- 계정 ---------- */
@@ -942,7 +996,9 @@
       if (kind === 'login') { await api('/api/host/login', { method: 'POST', body: o }); await loadMe(); location.hash = 'home'; }
       else if (kind === 'signup') { await api('/api/host/signup', { method: 'POST', body: { ...o, agree: !!o.agree } }); await loadMe(); location.hash = 'new'; }
       else if (kind === 'new') { const r = await api('/api/host/spaces', { method: 'POST', body: o }); location.hash = `space/${r.id}/info`; }
-      else if (kind === 'info') { await api(`/api/host/spaces/${sid}`, { method: 'PUT', body: { ...o, amenities: arr(o.amenities), theme_ids: arr(o.theme_ids).map(Number) } }); await loadSpace(sid); msg.textContent = '저장했어요.'; msg.classList.add('ok'); }
+      else if (kind === 'info') { const wasDining = S.space.dining; await api(`/api/host/spaces/${sid}`, { method: 'PUT', body: { ...o, amenities: arr(o.amenities), theme_ids: arr(o.theme_ids).map(Number) } }); await loadSpace(sid); msg.textContent = '저장했어요.'; msg.classList.add('ok'); if (S.space.dining !== wasDining) renderSpace(sid, 'info'); }
+      else if (kind === 'group') { await api(`/api/host/spaces/${sid}`, { method: 'PUT', body: { group: readGroup(f) } }); await loadSpace(sid); msg.textContent = '저장했어요.'; msg.classList.add('ok'); }
+      else if (kind === 'grp-offer') { await api('/api/host/group', { method: 'POST', body: { id: Number(f.dataset.id), space_id: Number(o.space_id), price: o.price, message: o.message } }); toast('제안을 보냈어요. 손님이 고르면 예약 신청으로 들어와요.'); renderInbox('grp'); }
       else if (kind === 'channel') { await api(`/api/host/spaces/${sid}`, { method: 'PUT', body: o }); await loadSpace(sid); msg.textContent = '저장했어요.'; msg.classList.add('ok'); }
       else if (kind === 'slots') {
         const slots = $$('[data-slot-row]', f).map(tr => Object.fromEntries($$('input,select', tr).map(i => [i.name, i.value])));

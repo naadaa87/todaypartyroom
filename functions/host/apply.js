@@ -11,6 +11,7 @@ export async function onRequestGet(context) {
   const { settings, site } = p;
   const bc = breadcrumbs([{ name: '홈', href: '/' }, { name: '호스트 안내', href: '/host' }, { name: '입점 신청', href: '/host/apply' }], site);
   const prompt = `오늘의파티룸(${site})에 우리 파티룸 입점 신청해 줘. 필요한 정보는 하나씩 물어봐 주고, 보내기 전에 신청서 내용을 보여 줘.`;
+  const dn = p.url.searchParams.get('t') === 'dining';
   const amen = (settings.amenities && settings.amenities.length ? settings.amenities : ['빔프로젝터', '노래방', '주방', '보드게임', '파티용품', '포토존', '주차', '와이파이']).slice(0, 16);
   const faqs = [
     { q: '입점 신청과 직접 가입은 뭐가 다른가요?', a: '입점 신청은 계정 없이 공간 정보만 보내는 방법입니다. 운영팀이 내용을 확인해 공간 초안까지 만들어 두고 계정 시작 링크를 보내 드립니다. 직접 가입은 호스트센터에서 바로 계정을 만들고 사진·요금을 직접 넣는 방법입니다.' },
@@ -35,7 +36,7 @@ export async function onRequestGet(context) {
     <label>이메일 *<input name="email" type="email" required autocomplete="email" placeholder="계정 시작 링크를 받을 주소"></label>
     <label>공간 주소 *<input name="address" required maxlength="160" placeholder="도로명 주소"></label>
     <div class="row"><label>기준 인원<input name="capacity_std" type="number" min="1" max="500" inputmode="numeric"></label><label>최대 인원<input name="capacity_max" type="number" min="1" max="1000" inputmode="numeric"></label></div>
-    <div class="row"><label>평일 최저 요금(원)<input name="price_from" inputmode="numeric" placeholder="예: 80000"></label><label>공간 유형<select name="space_type"><option value="파티룸">파티룸</option><option value="스튜디오">스튜디오</option><option value="루프탑">루프탑</option><option value="공유주방">공유주방</option><option value="연습실·세미나실">연습실·세미나실</option><option value="기타">기타</option></select></label></div>
+    <div class="row"><label>평일 최저 요금(원)<input name="price_from" inputmode="numeric" placeholder="예: 80000"></label><label>공간 유형<select name="space_type"><option value="파티룸">파티룸</option><option value="식당"${dn ? ' selected' : ''}>식당(단체석)</option><option value="카페">카페(대관·단체석)</option><option value="주점·바">주점·바</option><option value="라운지">라운지</option><option value="스튜디오">스튜디오</option><option value="루프탑">루프탑</option><option value="공유주방">공유주방</option><option value="연습실·세미나실">연습실·세미나실</option><option value="기타">기타</option></select></label></div>
     <label>지금 쓰는 예약 링크<input name="booking_url" type="url" placeholder="네이버 예약, 스페이스클라우드, 자체 사이트 등"></label>
     <div class="row"><label>지도 장소 주소<input name="place_url" type="url" placeholder="네이버 지도·카카오맵"></label><label>인스타그램·블로그<input name="sns_url" type="url"></label></div>
     <label>편의시설<div class="toggle-chips">${amen.map(a => `<label><input type="checkbox" name="amenities" value="${esc(a)}">${esc(a)}</label>`).join('')}</div></label>

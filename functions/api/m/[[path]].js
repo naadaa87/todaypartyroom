@@ -1,4 +1,5 @@
 // /api/m/* — 회원 기능 API (가입·로그인·출석·커뮤니티·찜·리뷰·문의·예약 신청·방문 집계)
+import { requestDetail } from '../../../lib/venues.js';
 import { api, HttpError, hashPassword, verifyPassword, currentHost, sessionCookie, COOKIE_HOST } from '../../../lib/auth.js';
 import { one, all, run, insertId } from '../../../lib/db.js';
 import { json, readBody, todayStr, normalizePhone, isValidPhone, toInt, addDays } from '../../../lib/util.js';
@@ -281,8 +282,9 @@ const routes = {
     const slot = b.slot_id ? await one(db, 'SELECT id, name, start_time, end_time FROM slots WHERE id = ? AND space_id = ? AND active = 1', [toInt(b.slot_id), s.id]) : null;
     const dup = await one(db, `SELECT COUNT(*) AS n FROM booking_requests WHERE phone = ? AND created_at >= datetime('now', '-1 day')`, [phone]);
     if (dup.n >= 10) throw new HttpError('하루에 보낼 수 있는 신청 수를 넘었습니다.', 429);
-    const id = await insertId(db, 'INSERT INTO booking_requests (space_id, user_id, name, phone, date, slot_id, slot_name, people, message) VALUES (?,?,?,?,?,?,?,?,?)',
-      [s.id, u ? u.id : null, name, phone, b.date, slot ? slot.id : null, slot ? `${slot.name} ${slot.start_time}~${slot.end_time}` : '시간 협의', Math.max(1, Math.min(300, toInt(b.people, 1))), cleanText(b.message, 500)]);
+    const det = requestDetail(b);
+    const id = await insertId(db, 'INSERT INTO booking_requests (space_id, user_id, name, phone, date, slot_id, slot_name, people, message, detail_json) VALUES (?,?,?,?,?,?,?,?,?,?)',
+      [s.id, u ? u.id : null, name, phone, b.date, slot ? slot.id : null, slot ? `${slot.name} ${slot.start_time}~${slot.end_time}` : (det.time || '시간 협의'), Math.max(1, Math.min(300, toInt(b.people, 1))), cleanText(b.message, 500), JSON.stringify(det)]);
     let pts = 0, badges = [];
     if (u) { pts = await award(db, u.id, 'request', `req:${id}`); badges = await checkBadges(db, u.id); if (!u.phone) await run(db, 'UPDATE users SET phone = ? WHERE id = ?', [phone, u.id]); }
     if (s.host_user_id) await notify(db, s.host_user_id, 'request', `「${s.name}」에 예약 신청이 들어왔어요 (${b.date}).`, '/host/app');

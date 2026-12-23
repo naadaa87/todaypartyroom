@@ -1,4 +1,5 @@
 // 홈
+import { diningCard } from '../lib/venues.js';
 import { pageCtx, areaCounts, countInRegion, liveSpaces } from '../lib/page.js';
 import { loadDeals, tick } from '../lib/deals.js';
 import { layout, dealCard, sectionTitle, themeChips, hostCta, regionsChips, orgJsonLd, websiteJsonLd, spaceCard, rail, rowHead, photosOf, PLACEHOLDER } from '../lib/html.js';
@@ -17,7 +18,7 @@ export async function onRequestGet(context) {
   const { settings, regions, themes, region, site } = p;
   await tick(p.env);
   const areaIds = region ? descendantAreaIds(regions, region) : null;
-  const [counts, today, tomorrow, special, recent, articles, wanted, hot, rank, stat, themeLists] = await Promise.all([
+  const [counts, today, tomorrow, special, recent, articles, wanted, hot, rank, stat, themeLists, dining] = await Promise.all([
     areaCounts(p.db),
     loadDeals(p.env, settings, { areaIds, dateFilter: 'today', types: ['TODAY', 'TOMORROW', 'TIME', 'HOT', 'FLASH'], limit: 12 }),
     loadDeals(p.env, settings, { areaIds, dateFilter: 'tomorrow', types: ['TODAY', 'TOMORROW', 'TIME', 'HOT', 'FLASH'], limit: 12 }),
@@ -29,7 +30,10 @@ export async function onRequestGet(context) {
     ranking(p.db, 'week', 5),
     all(p.db, `SELECT (SELECT COUNT(*) FROM users WHERE status = 'active') AS users, (SELECT COUNT(*) FROM posts WHERE status = 'ok') AS posts`).then(r => r[0] || {}),
     Promise.all(themes.slice(0, 4).map(t => liveSpaces(p.db, { areaIds, themeId: t.id, limit: 10 }))),
+    liveSpaces(p.db, { dining: true, areaIds, sort: 'popular', limit: 8 }),
   ]);
+  const CATS = [['/with/large', 'idea-reunion', '대형', '20명 이상'], ['/with/projector', 'space-spaceship', '빔프로젝터', '영화·경기'], ['/with/bbq', 'space-skewer', '바베큐', '숯불·전기그릴'], ['/dining', 'space-diner', '식당·카페', '단체석·룸'], ['/with/karaoke', 'space-disco', '노래방', '마이크 준비'], ['/theme/rooftop', 'theme-rooftop', '루프탑', '야경·테라스'], ['/with/gaming-pc', 'idea-arcade', '게임', 'PC·콘솔'], ['/with/pet', 'idea-pet', '반려동물', '함께 가요'], ['/theme/workshop', 'space-classroom', '세미나·라운지', '화면·마이크']];
+  const catCard = ([href, img, n, d]) => `<a class="th-card" href="${href}"><div class="th-pic">${brandImg(img, '', { size: 's' })}</div><b>${n}</b><span>${d}</span></a>`;
   const totalLive = [...counts.values()].reduce((a, b) => a + b, 0);
   const scopeName = region ? region.name : '전국';
   const scopeUrl = region ? regionUrl(regions, region) : '/deals/today';
@@ -106,6 +110,8 @@ ${hero}
 <section class="sec sec-tight"><div class="wrap">${tsale}
   <div class="th-head"><h2>어떤 모임인가요?</h2><div class="chips"><a class="chip" href="/capacity/6">4~6인 소규모</a><a class="chip" href="/capacity/15">15인 이상</a><a class="chip" href="/planner#split">1인 비용 계산기</a></div></div>
   <div class="th-rail">${themes.slice(0, 9).map(themeCard).join('')}</div>
+  <div class="th-head"><h2>어떤 공간을 찾으세요?</h2></div>
+  <div class="th-rail">${CATS.map(catCard).join('')}</div>
 </div></section>
 
 ${today.length ? `<section class="sec sf-row"><div class="wrap">
@@ -127,6 +133,12 @@ ${recent.length ? `<section class="sec sf-row"><div class="wrap">
   ${rowHead(`${esc(scopeName)}에서 고르는 파티룸`, '호스트가 직접 올리고 운영팀이 확인한 공간이에요.', '/spaces')}
   ${rail(recent.map(s => spaceCard(s, s.min_price)))}
 </div></section>` : ''}
+
+<section class="sec sf-row"><div class="wrap">
+  ${rowHead('단체 모임, 식당·카페에서도', '회식·생일·동창회. 조건을 한 번 적으면 자리가 되는 곳이 먼저 제안해요.', '/dining')}
+  ${dining.length ? rail(dining.map(s => diningCard(s))) : ''}
+  <div class="hero-ctl"><a class="btn btn-p" href="/dining#ask">한 번에 문의하기</a><a class="btn btn-o" href="/host/dining">우리 매장 올리기</a></div>
+</div></section>
 
 ${themeRows.map(({ t, list }) => `<section class="sec sf-row"><div class="wrap">
   ${rowHead(`${esc(t.name)}, 이런 곳은 어때요`, `${esc(t.name)}에 맞춰 고른 공간이에요.`, `/theme/${esc(t.slug)}`)}

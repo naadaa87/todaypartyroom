@@ -107,7 +107,18 @@
       btn.disabled = false;
     });
   };
-  bindForm('[data-req-form]', '/api/m/requests', (b, f) => ({ ...b, space_id: Number(f.dataset.reqForm) }), (r, f, msg) => { msg.classList.add('ok'); msg.innerHTML = r.member ? '신청을 보냈어요. 호스트 답변은 <a href="/me#req">마이 → 예약 신청</a>에서 볼 수 있어요.' : '신청을 보냈어요. 호스트가 확인하면 남기신 번호로 연락드려요. 로그인하면 답변을 마이에서 볼 수 있어요.'; gained(r, '예약 신청을 보냈어요.'); f.message.value = ''; });
+  bindForm('[data-req-form]', '/api/m/requests', (b, f) => ({ ...b, needs: new FormData(f).getAll('needs'), space_id: Number(f.dataset.reqForm) }), (r, f, msg) => { msg.classList.add('ok'); msg.innerHTML = r.member ? '신청을 보냈어요. 호스트 답변은 <a href="/me#req">마이 → 예약 신청</a>에서 볼 수 있어요.' : '신청을 보냈어요. 호스트가 확인하면 남기신 번호로 연락드려요. 로그인하면 답변을 마이에서 볼 수 있어요.'; gained(r, '예약 신청을 보냈어요.'); f.message.value = ''; });
+  /* ---- 단체 자리 한 번에 문의 ---- */
+  bindForm('[data-group-form]', '/api/group', (b, f) => { const d = new FormData(f); if (!d.getAll('types').length) throw new Error('원하는 장소 종류를 하나 이상 골라 주세요.'); return { ...b, types: d.getAll('types'), needs: d.getAll('needs') }; }, (r, f) => {
+    f.innerHTML = `<div class="sup-done"><h2>문의를 보냈어요</h2><p>${r.matched ? `조건에 맞는 <b>${r.matched}곳</b>이 이 문의를 볼 수 있어요.` : '아직 이 지역에 맞는 곳이 적어요. 새 매장이 들어오면 문의가 바로 보여요.'} 제안이 오면 아래 화면에 쌓여요.</p><p class="muted">링크를 저장해 두세요. 이름과 연락처는 고른 곳에만 전달돼요.</p><div class="sup-act"><a class="btn btn-p" href="${r.url}">내 문의 보기</a><button type="button" class="btn btn-o" data-copy-link="${location.origin}${r.url}">링크 복사</button></div></div>`;
+    f.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+  document.addEventListener('click', async (e) => {
+    const pk = e.target.closest('[data-group-pick]'), cl = e.target.closest('[data-group-close]'); if (!pk && !cl) return;
+    if (!confirm(pk ? `「${pk.dataset.name}」에 이름과 연락처를 전달하고 이곳으로 정할까요?` : '문의를 마감할까요? 더 이상 제안을 받지 않아요.')) return;
+    const b = pk || cl; b.disabled = true;
+    try { await api('/api/group/' + b.dataset.token, { method: 'POST', body: pk ? { action: 'pick', offer_id: Number(pk.dataset.groupPick) } : { action: 'close' } }); location.reload(); } catch (err) { toast(err.message); b.disabled = false; }
+  });
   bindForm('[data-review-form]', '/api/m/reviews', (b, f) => ({ ...b, space_id: Number(f.dataset.reviewForm) }), (r) => { gained(r, '리뷰를 남겼어요.'); setTimeout(() => location.reload(), 900); }, true);
   bindForm('[data-inquiry-form]', '/api/m/inquiries', (b, f) => ({ ...b, space_id: Number(f.dataset.inquiryForm) }), () => { toast('문의를 남겼어요. 호스트가 답하면 알림으로 알려 드려요.'); setTimeout(() => location.reload(), 900); }, true);
 

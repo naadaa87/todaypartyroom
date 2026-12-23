@@ -499,7 +499,9 @@ a.tsale:hover{border-color:#181818}
   .hdr .gnb{gap:20px}
   .hdr .gnb a{font-size:15px;white-space:nowrap}
 }
-@media(min-width:1280px){.hdr-in{gap:22px}.hsearch{flex-basis:280px}.hdr .gnb{gap:26px}.hdr .gnb a{font-size:16px}}
+@media(min-width:1280px){.hdr-in{gap:20px}.hsearch{flex-basis:200px}.hdr .gnb{gap:20px}.hdr .gnb a{font-size:15px}}
+@media(min-width:1024px) and (max-width:1279px){.btn-region span{display:none}}
+@media(min-width:1024px) and (max-width:1199px){.hdr .seg{display:none}}
 .drawer{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.4)}
 .drawer[hidden]{display:none}
 .drawer-in{position:absolute;right:0;top:0;bottom:0;width:min(420px,100%);background:#fff;display:flex;flex-direction:column;animation:drw .22s ease-out}
@@ -582,3 +584,25 @@ a.tsale:hover{border-color:#181818}
 .ag-card ol{margin:0;padding-left:20px;font-size:14.5px;line-height:1.65}.ag-card ol li+li{margin-top:4px}
 .tip-list{margin:0;padding-left:20px;line-height:1.8;font-size:15px}
 .price-tbl td,.price-tbl thead th{white-space:nowrap}
+
+/* 단체 모임 식당·카페 */
+.grp-ask{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:36px;align-items:start}
+.grp-steps{list-style:none;counter-reset:g;margin:18px 0;padding:0;display:grid;gap:10px}
+.grp-steps li{counter-increment:g;display:grid;grid-template-columns:28px auto;column-gap:10px;align-items:baseline}
+.grp-steps li:before{content:counter(g);grid-row:1/3;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center}
+.grp-steps span{color:var(--gray);font-size:14px}
+.grp-form{max-width:none;background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px 20px;display:grid;gap:14px}
+.grp-form .fl,.req-form .fl{display:grid;gap:8px}.grp-form .lb,.req-form .lb{font-size:13px;font-weight:700}.grp-form .mini,.req-form .mini{font-weight:400;color:var(--gray);font-size:12px}
+.grp-form .row>*,.req-form .row>*{min-width:0}
+.grp-h{margin:26px 0 12px;font-size:20px}.grp-h em{font-style:normal;color:var(--point-ink)}
+.grp-offer{display:grid;grid-template-columns:140px 1fr;gap:16px;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.grp-offer.on{border-color:var(--point)}.grp-offer img{width:100%;height:105px;object-fit:cover;border-radius:10px}
+.grp-offer .mini{display:block;margin-top:2px}.grp-offer p{margin:8px 0;font-size:15px;line-height:1.6}.go-price{font-weight:800;color:var(--point-ink)}
+.menu-list{display:grid;gap:0;border-top:1px solid var(--line)}
+.menu-list>div{display:grid;grid-template-columns:1fr auto;gap:2px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.menu-list em{font-style:normal;font-weight:700}.menu-list p{grid-column:1/-1;margin:0;color:var(--gray);font-size:14px}
+@media(max-width:860px){.grp-ask{grid-template-columns:1fr;gap:20px}}
+@media(max-width:520px){.grp-offer{grid-template-columns:1fr}.grp-offer img{height:170px}}
+.sec-top .chips.sm{margin:8px 0 22px}
+.tbl-scroll.fit .tbl{min-width:0}
+@media(max-width:520px){.tbl-scroll.fit td,.tbl-scroll.fit th{white-space:nowrap;font-size:13px;padding:10px 6px}}

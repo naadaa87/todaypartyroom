@@ -17,7 +17,7 @@
   };
   const toast = m => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); };
   const pill = (map, k) => { const [t, c] = map[k] || [k, '']; return `<span class="pill ${c}">${t}</span>`; };
-  const NAV = [['dash', '대시보드'], ['kpi', 'KPI'], ['review', '검수'], ['support', '1:1 문의'], ['spaces', '공간'], ['hosts', '호스트'], ['members', '회원'], ['community', '커뮤니티'], ['feedback', '리뷰·문의'], ['flags', '신고'], ['requests', '예약 신청'], ['intake', '입점·제휴·AI'], ['deals', '딜 모니터링'], ['reports', '고객센터 접수'], ['subs', '알림 구독'], ['regions', '지역'], ['themes', '테마'], ['articles', '가이드 글'], ['settings', '설정']];
+  const NAV = [['dash', '대시보드'], ['kpi', 'KPI'], ['review', '검수'], ['support', '1:1 문의'], ['group', '단체 문의'], ['spaces', '공간'], ['hosts', '호스트'], ['members', '회원'], ['community', '커뮤니티'], ['feedback', '리뷰·문의'], ['flags', '신고'], ['requests', '예약 신청'], ['intake', '입점·제휴·AI'], ['deals', '딜 모니터링'], ['reports', '고객센터 접수'], ['subs', '알림 구독'], ['regions', '지역'], ['themes', '테마'], ['articles', '가이드 글'], ['settings', '설정']];
 
   function shell(inner, cur) {
     app.innerHTML = `<header class="c-hdr"><div class="c-hdr-in"><a class="logo" href="#dash"><span class="logo-t">오늘의파티룸</span><span class="logo-dot"></span></a><span class="pill" style="background:var(--navy);color:#fff">관리자</span><div class="who">${S.admin ? `<span>${h(S.admin.name || S.admin.email)}</span><button type="button" data-act="logout">로그아웃</button>` : ''}<a href="/" target="_blank">사이트</a></div></div></header><div class="c-wrap">${S.admin ? `<nav class="a-nav">${NAV.map(([k, l]) => `<a href="#${k}" class="${k === cur ? 'on' : ''}">${l}</a>`).join('')}</nav>` : ''}${inner}</div>`;
@@ -32,7 +32,7 @@
       if (st.needs_setup) return renderSetup();
       return renderLogin();
     }
-    const views = { support, ticket, intake, dash, kpi, review, spaces, hosts, members, community, feedback, flags, requests, deals, reports, subs, regions, themes, articles, settings, space: spaceDetail, article: articleEdit };
+    const views = { group, support, ticket, intake, dash, kpi, review, spaces, hosts, members, community, feedback, flags, requests, deals, reports, subs, regions, themes, articles, settings, space: spaceDetail, article: articleEdit };
     try { await (views[name] || dash)(id); } catch (e) { shell(`<div class="panel"><p class="msg">${h(e.message)}</p></div>`, name); }
   }
   window.addEventListener('hashchange', route);
@@ -57,7 +57,7 @@
     const tv = vis[d.today] || {};
     const days = Object.keys(vis).sort();
     const bars = days.length ? (() => { const m = Math.max(1, ...days.map(k => vis[k].uv || 0)); return `<div class="bars">${days.map(k => `<i style="height:${Math.round((vis[k].uv || 0) / m * 100)}%" title="${k} 방문자 ${vis[k].uv || 0} · 페이지뷰 ${vis[k].pv || 0}"></i>`).join('')}</div>`; })() : '<p class="muted">아직 방문 기록이 없어요.</p>';
-    const todo = [[d.support_new, '답변할 1:1 문의', '#support'], [d.pending, '검수 대기 공간', '#review'], [d.resets, '비밀번호 재설정 요청', '#hosts'], [v.flags_open, '처리할 신고', '#flags'], [d.reports_open, '고객센터 접수', '#reports'], [v.req_new, '호스트 답변을 기다리는 예약 신청', '#requests'], [v.inq_open, '답변 없는 문의', '#feedback'], [v.apps_open, '확인할 입점 신청', '#intake'], [v.ptn_open, '새 제휴·협찬 제안', '#intake']].filter(x => x[0]);
+    const todo = [[d.support_new, '답변할 1:1 문의', '#support'], [d.group_open, '진행 중인 단체 문의', '#group'], [d.pending, '검수 대기 공간', '#review'], [d.resets, '비밀번호 재설정 요청', '#hosts'], [v.flags_open, '처리할 신고', '#flags'], [d.reports_open, '고객센터 접수', '#reports'], [v.req_new, '호스트 답변을 기다리는 예약 신청', '#requests'], [v.inq_open, '답변 없는 문의', '#feedback'], [v.apps_open, '확인할 입점 신청', '#intake'], [v.ptn_open, '새 제휴·협찬 제안', '#intake']].filter(x => x[0]);
     shell(`<div class="c-title"><h1>대시보드</h1><div class="right"><a class="btn btn-o" href="#kpi">KPI 자세히</a></div></div>
     <div class="kpis"><div class="kpi pt"><b>${(tv.uv || 0).toLocaleString()}</b><span>오늘 방문자</span></div><div class="kpi"><b>${(tv.pv || 0).toLocaleString()}</b><span>오늘 페이지뷰</span></div><div class="kpi"><b>${live}</b><span>공개 공간</span></div><div class="kpi"><b>${d.pending}</b><span>검수 대기 <a href="#review">›</a></span></div>
     <div class="kpi"><b>${(v.users || 0).toLocaleString()}</b><span>회원 (7일 신규 ${v.users7 || 0})</span></div><div class="kpi"><b>${d.hosts.n}</b><span>호스트 (30일 신규 ${d.hosts.new30 || 0})</span></div><div class="kpi"><b>${v.req7 || 0}</b><span>7일 예약 신청</span></div><div class="kpi"><b>${d.claims.n || 0}</b><span>30일 특가 코드 (사용 ${d.claims.used || 0})</span></div></div>
@@ -211,7 +211,7 @@
     shell(`<div class="c-title"><h1>검수 대기</h1><span class="sub">${r.spaces.length}건</span></div>${table(r.spaces)}`, 'review');
   }
   function table(rows) {
-    return `<div class="tbl-wrap"><table class="a-tbl"><thead><tr><th>ID</th><th>공간</th><th>호스트</th><th>지역</th><th>상태</th><th>사진/슬롯</th><th>수정</th><th></th></tr></thead><tbody>${rows.map(s => `<tr><td>${s.id}</td><td><b>${h(s.name)}</b><br><span class="mini">${h(s.review_note || '')}</span></td><td>${h(s.host_name)}<br><span class="mini">${h(s.host_email)} ${h(s.host_phone)}</span></td><td>${h(s.region_name || '-')}</td><td>${pill(STATUS, s.status)}</td><td>${s.photo_n}장 / ${s.slot_n}개</td><td class="mini">${h((s.updated_at || '').slice(0, 10))}</td><td class="ops"><a class="btn btn-o" href="#space/${s.id}">열기</a></td></tr>`).join('') || '<tr><td colspan="8" class="muted">없음</td></tr>'}</tbody></table></div>`;
+    return `<div class="tbl-wrap"><table class="a-tbl"><thead><tr><th>ID</th><th>공간</th><th>호스트</th><th>지역</th><th>상태</th><th>사진/슬롯</th><th>수정</th><th></th></tr></thead><tbody>${rows.map(s => `<tr><td>${s.id}</td><td><b>${h(s.name)}</b>${s.venue_type && s.venue_type !== 'partyroom' ? ` <span class="pill info">${VT[s.venue_type]}</span>` : ''}<br><span class="mini">${h(s.review_note || '')}</span></td><td>${h(s.host_name)}<br><span class="mini">${h(s.host_email)} ${h(s.host_phone)}</span></td><td>${h(s.region_name || '-')}</td><td>${pill(STATUS, s.status)}</td><td>${s.photo_n}장 / ${s.slot_n}개</td><td class="mini">${h((s.updated_at || '').slice(0, 10))}</td><td class="ops"><a class="btn btn-o" href="#space/${s.id}">열기</a></td></tr>`).join('') || '<tr><td colspan="8" class="muted">없음</td></tr>'}</tbody></table></div>`;
   }
   async function spaces() {
     const u = new URLSearchParams(location.hash.split('?')[1] || '');
@@ -227,6 +227,7 @@
       <div class="panel"><h2>판정</h2><form class="form" data-form="judge"><label>메모(호스트에게 표시)<textarea name="note" rows="3" placeholder="보완 요청 사유를 구체적으로. 승인하면 바로 공개되고 검색엔진에 새 주소를 알립니다.">${h(s.review_note || '')}</textarea></label><div class="actions"><button class="btn btn-p" data-judge="approve">승인(공개)</button><button class="btn btn-o" data-judge="revision">보완 요청</button><button class="btn btn-o" data-judge="reject">반려</button>${s.status === 'approved' ? '<button class="btn btn-o" data-judge="hide">비공개</button>' : ''}${s.status === 'hidden' ? '<button class="btn btn-o" data-judge="unhide">공개 복구</button>' : ''}</div></form></div>
       <div class="panel"><h2>정가 변경 이력</h2>${r.price_history.length ? `<table class="stat-tbl">${r.price_history.map(p => `<tr><td>${h(p.changed_at.slice(0, 10))}</td><td>${h(p.slot_name)}</td><td>${won(p.old_weekday)}/${won(p.old_weekend)} → <b>${won(p.new_weekday)}/${won(p.new_weekend)}</b></td></tr>`).join('')}</table>` : '<p class="muted">없음</p>'}</div>
     </div><div>
+      ${s.dining ? `<div class="panel"><h2>${VT[s.venue_type]} · 단체 정보</h2><table class="kv"><tbody>${[['음식', s.group.cuisine], ['단체 메뉴', s.group.courses.map(c => `${c.name} ${won(c.price)}`).join(', ')], ['1인 예산', s.group.per_person ? won(s.group.per_person) : ''], ['최소 주문', s.group.min_spend ? won(s.group.min_spend) : ''], ['인원', `${s.group.min_people || '-'}~${s.capacity_max}명`], ['영업시간', [s.group.hours, s.group.closed].filter(Boolean).join(' / ')], ['룸·대관', [s.group.rooms, s.group.private_text].filter(Boolean).join(' / ')]].filter(x => x[1]).map(([k, v]) => `<tr><th>${k}</th><td>${h(v)}</td></tr>`).join('')}</tbody></table></div>` : ''}
       <div class="panel"><h2>호스트</h2><p>${h(s.host_name)} · ${h(s.host_email)} · ${h(s.host_phone)}<br><span class="mini">사업자 ${h(s.biz_no || '-')} · 대표 ${h(s.representative || '-')}</span></p></div>
       <div class="panel"><h2>사진 ${s.photos.length}장</h2><div class="photo-grid">${s.photos.map(p => `<div class="photo"><img src="${h(p)}" alt=""></div>`).join('')}</div></div>
       <div class="panel"><h2>정보</h2><p><b>${h(s.intro)}</b></p><p class="mini">${h(s.address)} ${h(s.address_detail)} · ${s.capacity_std}~${s.capacity_max}명 · ${h(s.floor_info)} · 주차 ${h(s.parking)}</p><p style="white-space:pre-wrap;font-size:13px">${h(s.description)}</p><p class="mini">규칙: ${h(s.rules)}<br>환불: ${h(s.refund_policy)}</p><p class="mini">채널: ${h(s.booking_type)} · ${h(s.booking_url)} · ${h(s.booking_tel)} · ${h(s.booking_kakao)} · 딜링크 ${h(s.deal_link)}</p>
@@ -307,6 +308,23 @@
       <div class="panel"><h2>DB 관리</h2><p class="mini" data-dbstate>상태 확인 중…</p><div class="actions"><button type="button" class="btn btn-o" data-db="install">DB 점검·업데이트</button><button type="button" class="btn btn-o" data-db="seed">샘플 데이터 넣기</button><button type="button" class="btn btn-o" data-db="remove_demo">샘플 데이터 삭제</button></div><p class="hint">DB 점검·업데이트는 빠진 테이블과 기본값만 채우고 기존 데이터는 건드리지 않습니다. 실제 오픈 전에는 샘플 데이터를 삭제하세요.</p></div>`, 'settings');
     try { const st = await api('/api/admin/install'); $('[data-dbstate]').textContent = `테이블 ${st.tables}개 · 관리자 ${st.admins}명 · 샘플 데이터 ${st.demo ? '있음' : '없음'} · 스키마 v${st.version}`; } catch (e) { $('[data-dbstate]').textContent = e.message; }
   }
+
+  /* ---- 단체 문의 ---- */
+  const VT = { partyroom: '파티룸', lounge: '라운지·세미나', restaurant: '식당', cafe: '카페', pub: '주점·바' };
+  const GQ_ST = { open: ['제안 받는 중', 'warn'], picked: ['장소 정함', 'ok'], closed: ['마감', ''] };
+  async function group() {
+    const r = await api('/api/admin/group');
+    shell(`<div class="c-title"><h1>단체 문의</h1><span class="sub">${r.requests.length}건 · 제안이 없는 문의는 매장에 직접 연결해 주세요</span></div>
+    ${r.requests.length ? r.requests.map(q => `<div class="panel"><p>${pill(GQ_ST, q.status)} <b>${h(q.region)} · ${h(q.date)} ${h(q.time || '')} · ${q.people}명</b> <span class="mini">${h(q.types.join(', '))}${q.purpose ? ` · ${h(q.purpose)}` : ''}${q.budget ? ` · 1인 ${won(q.budget)}` : ''} · 접수 ${h(new Date(q.created_at.replace(' ', 'T') + 'Z').toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' }))}</span></p>
+      <p>${h(q.name)} · <a href="tel:${h(q.phone)}">${h(q.phone)}</a>${q.needs.length ? ` · ${h(q.needs.join(', '))}` : ''}${q.message ? `<br>${h(q.message)}` : ''}</p>
+      ${q.offers.length ? `<ul>${q.offers.map(o => `<li><a href="/space/${h(o.slug)}" target="_blank">${h(o.space_name)}</a>${o.status === 'picked' ? ' <span class="pill ok">선택됨</span>' : ''} ${h(o.price)} — ${h(o.message)}</li>`).join('')}</ul>` : '<p class="muted">아직 제안이 없어요.</p>'}
+      <div class="actions"><a class="btn btn-o" href="sms:${h(q.phone)}?body=${encodeURIComponent(`[오늘의파티룸] ${q.name}님, 단체 문의에 온 제안을 아래에서 확인해 주세요.\n${q.url}`)}">제안 안내 문자</a>${q.status === 'open' ? `<button type="button" class="btn btn-o" data-gq="close" data-id="${q.id}">마감</button>` : `<button type="button" class="btn btn-o" data-gq="reopen" data-id="${q.id}">다시 열기</button>`}<button type="button" class="btn btn-o" data-gq="delete" data-id="${q.id}">삭제</button></div></div>`).join('') : '<div class="panel"><p class="muted">아직 단체 문의가 없어요. 손님이 /dining 에서 한 번에 문의를 남기면 여기에 모여요.</p></div>'}`, 'group');
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-gq]'); if (!b) return;
+    if (b.dataset.gq === 'delete' && !confirm('이 문의와 받은 제안을 지울까요? 되돌릴 수 없어요.')) return;
+    try { await api('/api/admin/group', { method: 'POST', body: { id: Number(b.dataset.id), action: b.dataset.gq } }); toast('처리했어요.'); group(); } catch (err) { toast(err.message); }
+  });
 
   /* ---- 1:1 문의 ---- */
   const TK_ST = { new: ['답변 대기', 'warn'], answered: ['답변 완료', 'ok'], closed: ['종료', ''] };

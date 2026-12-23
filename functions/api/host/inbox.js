@@ -4,21 +4,23 @@
 import { api, requireHost, HttpError } from '../../../lib/auth.js';
 import { all, one, run } from '../../../lib/db.js';
 import { json, readBody, toInt } from '../../../lib/util.js';
+import { hostGroupCount } from '../../../lib/group.js';
 import { notify, cleanText } from '../../../lib/members.js';
 
 export async function inboxCounts(db, hostId) {
+  const grp = await hostGroupCount(db, hostId);
   const r = await one(db, `SELECT
     (SELECT COUNT(*) FROM booking_requests b JOIN spaces s ON s.id = b.space_id WHERE s.host_id = ?1 AND b.status = 'new') AS req,
     (SELECT COUNT(*) FROM inquiries q JOIN spaces s ON s.id = q.space_id WHERE s.host_id = ?1 AND q.status = 'ok' AND (q.answer IS NULL OR q.answer = '')) AS inq,
     (SELECT COUNT(*) FROM reviews v JOIN spaces s ON s.id = v.space_id WHERE s.host_id = ?1 AND v.status = 'visible' AND v.user_id IS NOT NULL AND (v.reply IS NULL OR v.reply = '')) AS rev`, [hostId]);
-  return { req: r.req || 0, inq: r.inq || 0, rev: r.rev || 0, total: (r.req || 0) + (r.inq || 0) + (r.rev || 0) };
+  return { req: r.req || 0, inq: r.inq || 0, rev: r.rev || 0, grp, total: grp + (r.req || 0) + (r.inq || 0) + (r.rev || 0) };
 }
 
 export const onRequestGet = api(async (context) => {
   const host = await requireHost(context);
   const db = context.env.DB;
   const [requests, inquiries, reviews, counts] = await Promise.all([
-    all(db, `SELECT b.id, b.space_id, s.name AS space_name, b.name, b.phone, b.date, b.slot_name, b.people, b.message, b.status, b.host_reply, b.replied_at, b.created_at, (b.user_id IS NOT NULL) AS member
+    all(db, `SELECT b.id, b.space_id, s.name AS space_name, b.name, b.phone, b.date, b.slot_name, b.people, b.message, b.detail_json, b.status, b.host_reply, b.replied_at, b.created_at, (b.user_id IS NOT NULL) AS member
       FROM booking_requests b JOIN spaces s ON s.id = b.space_id WHERE s.host_id = ? ORDER BY (b.status = 'new') DESC, b.id DESC LIMIT 150`, [host.id]),
     all(db, `SELECT q.id, q.space_id, s.name AS space_name, s.slug, q.body, q.secret, q.answer, q.answered_at, q.created_at, u.nickname
       FROM inquiries q JOIN spaces s ON s.id = q.space_id JOIN users u ON u.id = q.user_id WHERE s.host_id = ? AND q.status = 'ok' ORDER BY (q.answer IS NULL OR q.answer = '') DESC, q.id DESC LIMIT 150`, [host.id]),
