@@ -408,7 +408,7 @@
   const GROUPS = [
     { k: 'today', label: '오늘', tabs: [['today', '오늘']] },
     { k: 'sell', label: '공실·할인', tabs: [['auto', '자동 운영'], ['pattern', '반복 공실'], ['autorule', '자동 할인'], ['schedules', '반복 딜'], ['calendar', '공실 캘린더'], ['deals', '직접 딜']] },
-    { k: 'info', label: '공간 정보', tabs: [['info', '기본정보'], ['photos', '사진'], ['group', '단체 메뉴'], ['slots', '요금'], ['channel', '예약채널'], ['review', '검수·공개']] },
+    { k: 'info', label: '공간 정보', tabs: [['info', '기본정보'], ['photos', '사진'], ['group', '단체 메뉴'], ['slots', '요금'], ['channel', '예약채널'], ['sns', 'SNS·후기'], ['review', '검수·공개']] },
     { k: 'result', label: '성과', tabs: [['claims', '딜 코드'], ['stats', '통계']] },
   ];
   const groupOf = tab => GROUPS.find(g => g.tabs.some(([k]) => k === tab)) || GROUPS[2];
@@ -454,7 +454,7 @@
     <nav class="c-groups">${GROUPS.map(x => `<a href="#space/${s.id}/${x.k === g.k ? tab : (S.lastTab?.[x.k] || x.tabs[0][0])}" class="${x.k === g.k ? 'on' : ''}">${x.label}${badge(x.k)}</a>`).join('')}</nav>
     ${g.tabs.length > 1 ? `<nav class="c-tabs">${g.tabs.filter(([k]) => k !== 'group' || s.dining).map(([k, l]) => `<a href="#space/${s.id}/${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</nav>` : ''}`;
     S.lastTab = { ...(S.lastTab || {}), [g.k]: tab };
-    const body = await ({ today: tabToday, info: tabInfo, photos: tabPhotos, group: tabGroup, slots: tabSlots, channel: tabChannel, review: tabReview, auto: tabAuto, pattern: tabPattern, schedules: tabSchedules, calendar: tabCalendar, autorule: tabAutorule, deals: tabDeals, claims: tabClaims, stats: tabStats, subscription: tabSubscription }[tab] || tabInfo)(s);
+    const body = await ({ today: tabToday, info: tabInfo, photos: tabPhotos, sns: tabSns, group: tabGroup, slots: tabSlots, channel: tabChannel, review: tabReview, auto: tabAuto, pattern: tabPattern, schedules: tabSchedules, calendar: tabCalendar, autorule: tabAutorule, deals: tabDeals, claims: tabClaims, stats: tabStats, subscription: tabSubscription }[tab] || tabInfo)(s);
     shell(head + (g.k === 'info' || tab === 'today' ? stepper(s, tab) : '') + body, s.name);
     if (tab === 'calendar') bindCalendar(s);
     if (tab === 'deals') bindDeals(s);
@@ -515,11 +515,33 @@
       <label>용도 테마 (최대 6개)<div class="toggle-chips">${(S.themes || []).map(t => `<label><input type="checkbox" name="theme_ids" value="${t.id}" ${s.theme_ids.includes(t.id) ? 'checked' : ''}>${h(t.icon || '')} ${h(t.name)}</label>`).join('') || '<span class="muted">테마 없음</span>'}</div></label>
       <p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">저장</button><a class="btn btn-o" href="#space/${s.id}/photos">다음: 사진 ›</a></div></form></div>`;
   }
+  const PH_CATS = [['', '구역 선택'], ['r', '공간'], ['g', '놀거리'], ['k', '주방'], ['o', '야외·테라스'], ['p', '포토존'], ['e', '편의·입구']];
+  const phMeta = (s, p) => { const u = p.replace('#keep', ''), m = (s.photo_meta || {})[u] || []; return `<div class="ph-meta" data-pm="${h(u)}"><select aria-label="사진 구역">${PH_CATS.map(([k, l]) => `<option value="${k}" ${k === (m[0] || '') ? 'selected' : ''}>${l}</option>`).join('')}</select><input maxlength="40" value="${h(m[1] || '')}" placeholder="예: 창가 테이블" aria-label="사진 설명"></div>`; };
+  const readPhMeta = () => Object.fromEntries($$('[data-pm]').map(d => { const im = d.parentElement.querySelector('img'); return [d.dataset.pm, [$('select', d).value, $('input', d).value.trim(), im && im.naturalWidth ? im.naturalWidth / im.naturalHeight : 0]]; }));
+  const postRow = (p = {}) => `<div class="qk-slot sns-row" data-post><label>게시물 주소<input data-p="url" value="${h(p.url || '')}" placeholder="https://www.instagram.com/p/…"></label><label>제목<input data-p="title" maxlength="60" value="${h(p.title || '')}" placeholder="예: 생일파티 하고 온 후기"></label><button type="button" class="linkbtn" data-post-del>삭제</button></div>`;
+  function tabSns(s) {
+    const L = s.links || {}, f = (k, l, ph) => `<label>${l}<input name="${k}" value="${h(L[k] || '')}" placeholder="${ph}"></label>`;
+    return `<div class="panel"><h2>SNS · 후기 <span class="mini">상세 화면의 '후기 · SNS'에 보여요</span></h2><form class="form" data-form="sns">
+      <div class="row">${f('instagram', '인스타그램', '@계정 또는 https://www.instagram.com/…')}${f('youtube', '유튜브', 'https://www.youtube.com/@…')}</div>
+      <div class="row">${f('naver_place', '네이버 플레이스', 'https://map.naver.com/p/entry/place/…')}${f('kakao_map', '카카오맵', 'https://place.map.kakao.com/…')}</div>
+      <div class="row">${f('blog', '블로그', 'https://blog.naver.com/…')}${f('tiktok', '틱톡', 'https://www.tiktok.com/@…')}</div>
+      ${f('homepage', '홈페이지', 'https://')}
+      <p class="hint">네이버 플레이스 주소에 장소 번호가 들어 있으면 방문자 리뷰, 블로그 리뷰, 방문자 사진으로 바로 가는 버튼이 함께 생겨요. 예약 링크가 네이버 지도 주소라면 비워 두어도 돼요.</p>
+      <h3>영상 · 게시물 · 이용 후기 글 <span class="mini">최대 12개</span></h3>
+      <div data-posts>${((L.posts || []).length ? L.posts : [{}]).map(postRow).join('')}</div><button type="button" class="btn btn-o" data-post-add>+ 게시물 추가</button>
+      <p class="hint">유튜브와 인스타그램 게시물은 화면 안에서 바로 보이고, 블로그 글은 제목과 함께 링크로 보여요. 손님이 쓴 글은 작성자에게 먼저 알리고, 대가를 드린 후기라면 제목에 '협찬'이라고 적어 주세요.</p>
+      <p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">저장</button><a class="btn btn-o" href="/space/${h(s.slug)}#reviews" target="_blank">상세 화면에서 보기 ↗</a></div></form></div>`;
+  }
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-post-add]')) { const b = $('[data-posts]'); if ($$('[data-post]', b).length < 12) b.insertAdjacentHTML('beforeend', postRow()); }
+    const d = e.target.closest('[data-post-del]'); if (d) d.closest('[data-post]').remove();
+  });
   function tabPhotos(s) {
     const ext = s.photos.filter(p => /^https?:\/\//.test(p) && !p.endsWith('#keep')).length;
     return `<div class="panel"><h2>사진 <span class="mini">${s.photos.length}장 · 최소 3장, 권장 10장 · 가로 사진 · 첫 장이 대표</span></h2>
       ${ext ? `<div class="tip">다른 사이트 링크로 걸린 사진이 ${ext}장 있어요. 원래 사이트에서 사진을 지우면 여기서도 안 보이니, 내 저장소로 옮겨 두는 걸 권해요. <button type="button" class="btn btn-o mini-btn" data-act="photo-import">내 저장소로 옮기기</button></div>` : ''}
-      <div class="photo-grid" data-photos>${s.photos.map((p, i) => `<div class="photo">${i === 0 ? '<span class="first">대표</span>' : ''}<img src="${h(p.replace('#keep', ''))}" alt="" loading="lazy" onerror="this.closest('.photo').classList.add('broken')"><div class="ops"><button type="button" data-ph="up" data-i="${i}">◀</button><button type="button" data-ph="down" data-i="${i}">▶</button><button type="button" data-ph="del" data-i="${i}">삭제</button></div></div>`).join('')}</div>
+      <div class="photo-grid" data-photos>${s.photos.map((p, i) => `<div class="ph-item"><div class="photo">${i === 0 ? '<span class="first">대표</span>' : ''}<img src="${h(p.replace('#keep', ''))}" alt="" loading="lazy" onerror="this.closest('.photo').classList.add('broken')"><div class="ops"><button type="button" data-ph="up" data-i="${i}">◀</button><button type="button" data-ph="down" data-i="${i}">▶</button><button type="button" data-ph="del" data-i="${i}">삭제</button></div></div>${phMeta(s, p)}</div>`).join('')}</div>
+      ${s.photos.length ? '<div class="actions"><button type="button" class="btn btn-p" data-act="photo-meta">구역·설명 저장</button><span class="mini">구역을 정하면 상세 화면에서 공간·놀거리·주방·야외처럼 나눠 보여요. 설명은 사진 아래에 붙어요.</span></div>' : ''}
       <h3>사진 올리기</h3><form class="form" data-form="upload"><div class="row"><label>파일 선택 (여러 장 가능 · 큰 사진은 자동으로 줄여요)<input type="file" name="files" accept="image/*" multiple style="height:auto;padding:8px"></label><label>또는 이미지 URL 붙여넣기<input name="url" placeholder="https://..."></label></div><p class="hint">파일 업로드는 Cloudflare R2 저장소(IMAGES 바인딩)가 연결된 경우 동작합니다. 연결 전에는 URL 방식을 쓰세요.</p><p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">추가</button>${['approved', 'hidden'].includes(s.status) ? '' : `<a class="btn btn-o" href="#space/${s.id}/${s.dining ? 'group' : 'slots'}">다음: ${s.dining ? '단체 메뉴' : '요금'} ›</a>`}</div></form></div>`;
   }
   function slotRow(sl = {}, i = 0) {
@@ -888,7 +910,7 @@
       body = r.inquiries.length ? r.inquiries.map(q => `<div class="panel ib ${q.answer ? '' : 'open'}"><div class="ib-h"><b>${h(q.space_name)}</b>${q.secret ? '<span class="pill">비공개 문의</span>' : ''}${q.answer ? '<span class="pill ok">답변 완료</span>' : '<span class="pill warn">답변 대기</span>'}<span class="mini">${h(q.nickname)} · ${ago(q.created_at)}</span></div><p class="ib-b">${h(q.body)}</p>
         <form class="form ib-f" data-form="ib-reply" data-kind="inquiry" data-id="${q.id}"><label>${q.answer ? '답변 고치기' : '답변'}<textarea name="reply" rows="3" maxlength="800" required placeholder="요금, 가능 시간, 반입 가능 여부처럼 손님이 바로 판단할 수 있게 적어 주세요.">${h(q.answer || '')}</textarea></label><p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">${q.answer ? '답변 수정' : '답변 등록'}</button><a class="btn btn-o" href="/space/${h(q.slug)}#qna" target="_blank">공간 화면에서 보기</a></div></form></div>`).join('') : empty('아직 문의가 없어요. 문의와 답변은 공간 화면에 쌓여서 다음 손님의 질문을 줄여 줘요.');
     } else if (tab === 'rev') {
-      body = r.reviews.length ? r.reviews.map(v => `<div class="panel ib ${v.reply ? '' : 'open'}"><div class="ib-h"><b>${h(v.space_name)}</b><span class="stars">${'★'.repeat(v.rating || 0)}${'☆'.repeat(5 - (v.rating || 0))}</span>${v.reply ? '<span class="pill ok">답글 완료</span>' : ''}<span class="mini">${h(v.nickname || '손님')} · ${ago(v.created_at)}</span></div><p class="ib-b">${h(v.body)}</p>
+      body = r.reviews.length ? r.reviews.map(v => `<div class="panel ib ${v.reply ? '' : 'open'}"><div class="ib-h"><b>${h(v.space_name)}</b><span class="stars">${'★'.repeat(v.rating || 0)}${'☆'.repeat(5 - (v.rating || 0))}</span>${v.reply ? '<span class="pill ok">답글 완료</span>' : ''}<span class="mini">${h(v.nickname || '손님')} · ${ago(v.created_at)}</span></div><p class="ib-b">${h(v.body)}</p>${(() => { let ps = []; try { ps = JSON.parse(v.photos_json || '[]'); } catch { } return ps.length ? `<div class="ib-pics">${ps.map(u => `<a href="${h(u)}" target="_blank"><img src="${h(u)}" alt="후기 사진" loading="lazy"></a>`).join('')}</div>` : ''; })()}${v.link_url ? `<p class="ib-b"><a href="${h(v.link_url)}" target="_blank" rel="noopener nofollow">블로그·SNS 후기 보기 ↗</a></p>` : ''}
         <form class="form ib-f" data-form="ib-reply" data-kind="review" data-id="${v.id}"><label>${v.reply ? '답글 고치기' : '답글'}<textarea name="reply" rows="2" maxlength="800" required placeholder="감사 인사와 함께, 아쉬웠던 점이 있다면 어떻게 고쳤는지 적어 주세요.">${h(v.reply || '')}</textarea></label><p class="msg"></p><div class="actions"><button class="btn btn-p" type="submit">${v.reply ? '답글 수정' : '답글 등록'}</button><a class="btn btn-o" href="/space/${h(v.slug)}#reviews" target="_blank">공간 화면에서 보기</a></div></form></div>`).join('') : empty('아직 리뷰가 없어요. 이용을 마친 손님에게 리뷰를 부탁해 보세요. 별점과 리뷰는 목록과 검색 결과에 함께 보여요.');
     } else {
       tab = 'req';
@@ -1000,6 +1022,7 @@
       else if (kind === 'group') { await api(`/api/host/spaces/${sid}`, { method: 'PUT', body: { group: readGroup(f) } }); await loadSpace(sid); msg.textContent = '저장했어요.'; msg.classList.add('ok'); }
       else if (kind === 'grp-offer') { await api('/api/host/group', { method: 'POST', body: { id: Number(f.dataset.id), space_id: Number(o.space_id), price: o.price, message: o.message } }); toast('제안을 보냈어요. 손님이 고르면 예약 신청으로 들어와요.'); renderInbox('grp'); }
       else if (kind === 'channel') { await api(`/api/host/spaces/${sid}`, { method: 'PUT', body: o }); await loadSpace(sid); msg.textContent = '저장했어요.'; msg.classList.add('ok'); }
+      else if (kind === 'sns') { const posts = $$('[data-post]', f).map(r => Object.fromEntries($$('[data-p]', r).map(i => [i.dataset.p, i.value.trim()]))).filter(p => p.url); await api(`/api/host/spaces/${sid}`, { method: 'PUT', body: { links: { ...o, posts } } }); await loadSpace(sid); msg.textContent = '저장했어요. 상세 화면에는 1분 안에 반영돼요.'; msg.classList.add('ok'); }
       else if (kind === 'slots') {
         const slots = $$('[data-slot-row]', f).map(tr => Object.fromEntries($$('input,select', tr).map(i => [i.name, i.value])));
         await api(`/api/host/spaces/${sid}/slots`, { method: 'PUT', body: { slots } }); await loadSpace(sid); renderSpace(sid, 'slots'); toast('요금을 저장했어요.');
@@ -1071,6 +1094,7 @@
       try {
         if (a.dataset.act === 'ai-revoke') { if (confirm('이 연결을 해지할까요? 해당 AI 비서는 더 이상 내 공간에 접근할 수 없어요.')) { await api('/api/host/agent-keys?id=' + a.dataset.id, { method: 'DELETE' }); toast('해지했어요.'); renderAi(); } return; }
         if (a.dataset.act === 'logout') { await api('/api/host/logout', { method: 'POST' }); S.host = null; location.hash = 'login'; }
+        if (a.dataset.act === 'photo-meta') { await api(`/api/host/spaces/${sid}`, { method: 'PUT', body: { photo_meta: readPhMeta() } }); await loadSpace(sid); toast('사진 구역과 설명을 저장했어요.'); }
         if (a.dataset.act === 'submit-review') { await api(`/api/host/spaces/${sid}/submit`, { method: 'POST' }); toast('검수를 요청했어요. 24시간 안에 결과를 알려드릴게요.'); renderSpace(sid, 'review'); }
         if (a.dataset.act === 'hide') { if (confirm('일시 비공개로 바꿀까요?')) { await api(`/api/host/spaces/${sid}`, { method: 'PUT', body: { visible: false } }); renderSpace(sid, 'review'); } }
         if (a.dataset.act === 'unhide') { await api(`/api/host/spaces/${sid}`, { method: 'PUT', body: { visible: true } }); renderSpace(sid, 'review'); }

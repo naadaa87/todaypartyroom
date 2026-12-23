@@ -403,3 +403,10 @@ code{background:var(--paper);border-radius:4px;padding:1px 5px;font-size:12px;wo
 .form .fl{display:grid;gap:8px}.form .fl>.lb{font-size:13px;font-weight:700;color:var(--navy)}.form .fl .hint{margin:0}
 .qk-course{grid-template-columns:1.2fr .8fr 2fr auto!important}
 @media(max-width:700px){.qk-course{grid-template-columns:1fr 1fr!important}.qk-course .wide{grid-column:1/-1}}
+
+/* 사진 구역·설명, SNS */
+.ph-meta{display:grid;gap:4px;margin-top:6px}.ph-meta select,.ph-meta input{width:100%;height:34px;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:#fff}
+.ph-item{min-width:0}[data-photos]{gap:14px 10px;margin-bottom:12px}
+.sns-row{grid-template-columns:1.4fr 1fr auto!important}
+.ib-pics{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.ib-pics img{width:84px;height:84px;object-fit:cover;border-radius:8px}
+@media(max-width:700px){[data-photos]{grid-template-columns:1fr 1fr}.sns-row{grid-template-columns:1fr!important}}

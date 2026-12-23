@@ -1,4 +1,5 @@
 // /api/m/* — 회원 기능 API (가입·로그인·출석·커뮤니티·찜·리뷰·문의·예약 신청·방문 집계)
+import { checkUrl } from '../../../lib/space-view.js';
 import { requestDetail } from '../../../lib/venues.js';
 import { api, HttpError, hashPassword, verifyPassword, currentHost, sessionCookie, COOKIE_HOST } from '../../../lib/auth.js';
 import { one, all, run, insertId } from '../../../lib/db.js';
@@ -253,7 +254,9 @@ const routes = {
     if (!toInt(b.rating)) throw new HttpError('별점을 골라 주세요.');
     if (body.length < 20) throw new HttpError('다른 분들께 도움이 되도록 20자 이상 적어 주세요.');
     if (await one(db, `SELECT id FROM reviews WHERE space_id = ? AND user_id = ? AND created_at >= datetime('now', '-30 day')`, [s.id, u.id])) throw new HttpError('같은 공간의 리뷰는 한 달에 한 번만 쓸 수 있어요.');
-    const id = await insertId(db, 'INSERT INTO reviews (space_id, user_id, rating, body) VALUES (?,?,?,?)', [s.id, u.id, rating, body]);
+    const photos = [...new Set((Array.isArray(b.photos) ? b.photos : []).map(String).filter(x => /^\/img\/review\/[\w/-]+\.(jpg|png|webp|gif)$/.test(x)))].slice(0, 5);
+    const link = checkUrl(b.link_url, '후기');
+    const id = await insertId(db, 'INSERT INTO reviews (space_id, user_id, rating, body, photos_json, link_url) VALUES (?,?,?,?,?,?)', [s.id, u.id, rating, body, JSON.stringify(photos), link]);
     const pts = await award(db, u.id, 'review', `review:${id}`);
     const badges = await checkBadges(db, u.id);
     if (s.host_user_id) await notify(db, s.host_user_id, 'review', `「${s.name}」에 새 리뷰가 올라왔어요.`, `/space/${s.slug}#reviews`);

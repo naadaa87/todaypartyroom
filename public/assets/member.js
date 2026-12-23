@@ -119,7 +119,7 @@
     const b = pk || cl; b.disabled = true;
     try { await api('/api/group/' + b.dataset.token, { method: 'POST', body: pk ? { action: 'pick', offer_id: Number(pk.dataset.groupPick) } : { action: 'close' } }); location.reload(); } catch (err) { toast(err.message); b.disabled = false; }
   });
-  bindForm('[data-review-form]', '/api/m/reviews', (b, f) => ({ ...b, space_id: Number(f.dataset.reviewForm) }), (r) => { gained(r, '리뷰를 남겼어요.'); setTimeout(() => location.reload(), 900); }, true);
+  bindForm('[data-review-form]', '/api/m/reviews', (b, f) => ({ ...b, photos: f._photos || [], space_id: Number(f.dataset.reviewForm) }), (r) => { gained(r, '리뷰를 남겼어요.'); setTimeout(() => location.reload(), 900); }, true);
   bindForm('[data-inquiry-form]', '/api/m/inquiries', (b, f) => ({ ...b, space_id: Number(f.dataset.inquiryForm) }), () => { toast('문의를 남겼어요. 호스트가 답하면 알림으로 알려 드려요.'); setTimeout(() => location.reload(), 900); }, true);
 
   /* ---- 커뮤니티 ---- */
@@ -211,8 +211,6 @@
     t(); setInterval(t, 1000);
   }
 
-  /* ---- 공간 사진 모두 보기 ---- */
-  document.addEventListener('click', (e) => { const b = e.target.closest('[data-gal-all]'); if (b) { const g = b.closest('.gallery'); g.classList.toggle('all'); b.textContent = g.classList.contains('all') ? '사진 접기' : b.textContent.replace('접기', ''); if (!g.classList.contains('all')) b.textContent = `사진 ${$$('.gal-track img', g).length}장 모두 보기`; } });
 
   /* ---- 시작 ---- */
   paintCmp();

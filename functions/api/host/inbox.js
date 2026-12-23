@@ -24,7 +24,7 @@ export const onRequestGet = api(async (context) => {
       FROM booking_requests b JOIN spaces s ON s.id = b.space_id WHERE s.host_id = ? ORDER BY (b.status = 'new') DESC, b.id DESC LIMIT 150`, [host.id]),
     all(db, `SELECT q.id, q.space_id, s.name AS space_name, s.slug, q.body, q.secret, q.answer, q.answered_at, q.created_at, u.nickname
       FROM inquiries q JOIN spaces s ON s.id = q.space_id JOIN users u ON u.id = q.user_id WHERE s.host_id = ? AND q.status = 'ok' ORDER BY (q.answer IS NULL OR q.answer = '') DESC, q.id DESC LIMIT 150`, [host.id]),
-    all(db, `SELECT v.id, v.space_id, s.name AS space_name, s.slug, v.rating, v.body, v.reply, v.replied_at, v.created_at, u.nickname
+    all(db, `SELECT v.id, v.space_id, s.name AS space_name, s.slug, v.rating, v.body, v.photos_json, v.link_url, v.reply, v.replied_at, v.created_at, u.nickname
       FROM reviews v JOIN spaces s ON s.id = v.space_id LEFT JOIN users u ON u.id = v.user_id WHERE s.host_id = ? AND v.status = 'visible' ORDER BY (v.reply IS NULL OR v.reply = '') DESC, v.id DESC LIMIT 150`, [host.id]),
     inboxCounts(db, host.id),
   ]);
