@@ -189,3 +189,4 @@
 @media(min-width:800px){.pv-nav{display:grid}.pv-mid{padding:0 80px}.pv-th button{width:84px;height:60px}}
 .pv button:focus-visible{outline:2px solid var(--point);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.pg-row img,.gal-track .ph img{transition:none!important;transform:none!important}}
+.sp-top>.wrap{width:100%}
