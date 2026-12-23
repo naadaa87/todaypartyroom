@@ -6,7 +6,7 @@ import { loadDeals, tick, TYPE_LABEL, TYPE_LONG, slotBasePrice } from '../../lib
 import { layout, faqHtml, faqJsonLd, dealCard, cardGrid, sectionTitle, breadcrumbs, badge, priceBlock, countdown, photosOf, amenitiesOf, slotLabel, rail, rowHead } from '../../lib/html.js';
 import { one, all, regionUrl, regionPath, run } from '../../lib/db.js';
 import { currentHost } from '../../lib/auth.js';
-import { html, esc, won, todayStr, addDays, dateLabel, parseJSON } from '../../lib/util.js';
+import { html, esc, won, todayStr, nowStr, addDays, dateLabel, parseJSON } from '../../lib/util.js';
 import { notFound } from '../[[path]].js';
 import { spaceFacts, spaceFaq, priceRange } from '../../lib/seo.js';
 import { userChip, renderText } from '../../lib/community.js';
@@ -60,6 +60,9 @@ export async function onRequestGet(context) {
     for (const sl of slots) {
       const key = `${s.id}|${sl.id}|${d}`;
       const hit = targetByKey.get(key);
+      // 이미 시작한 오늘 시간대는 보여 주지 않는다 (시간제는 끝나는 시각 기준)
+      const cut = sl.kind === 'hourly' && sl.end_time > sl.start_time ? sl.end_time : sl.start_time;
+      if (!hit && d === today && cut <= nowStr().slice(11, 16)) continue;
       const st = effStatus(vac, pattern, s.id, sl.id, d).status;
       const base = slotBasePrice(sl, d, settings.holidays);
       if (hit) chips.push(`<a class="slot on" href="${hit.c.virtual ? `?deal=${esc(hit.c.id)}#deals` : `/space/${esc(s.slug)}/deal/${esc(hit.c.id)}`}"><b>${esc(dateLabel(d))} ${esc(sl.name)}</b><span>${won(hit.t.price)} <em>${hit.t.rate}%</em></span></a>`);
